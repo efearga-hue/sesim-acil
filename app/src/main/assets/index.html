@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Acil Durum ve Ses İzleme Sistemi</title>
+<meta name="claude:search" content="Kırmızı beyaz resmi görünümlü acil durum uygulaması: 5 saniye basılı tutunca 112'yi arayan acil durum tuşu, mikrofon sesini kulaklığa geri veren ses monitörü, konuşma kaydı alma ve indirme, düdük ve SOS sesi, tek dokunuşla tam konum paylaşma. Acil durum butonu, ses kaydedici, konum paylaşma aracı olarak da bilinir.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8102e">
+<style>
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --ink:#1a1d21; --muted:#5f6670; --line:#d9dde2;
+  --red:#c8102e; --red-ink:#ffffff; --meter:#e3e6ea; --head:#c8102e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121417; --surface:#1c1f24; --ink:#eceff2; --muted:#9aa2ad; --line:#2d3238;
+    --red:#ff4d5e; --red-ink:#1a0408; --meter:#2d3238; --head:#8f0b20; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121417; --surface:#1c1f24; --ink:#eceff2; --muted:#9aa2ad; --line:#2d3238;
+  --red:#ff4d5e; --red-ink:#1a0408; --meter:#2d3238; --head:#8f0b20; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;-webkit-user-select:none;user-select:none;padding-bottom:env(safe-area-inset-bottom,0px)}
+header{background:var(--head);color:#fff;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top,0px));border-bottom:4px solid #fff;box-shadow:0 1px 0 var(--line)}
+header h1{margin:0;font-size:1.05rem;font-weight:700;letter-spacing:.2px}
+header p{margin:2px 0 0;font-size:.8rem;opacity:.9}
+main{max-width:480px;margin:0 auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px}
+p{margin:0}
+.muted{color:var(--muted);font-size:.88rem}
+.card{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:1rem}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible,.sosbtn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.primary{width:100%;border:0;border-radius:6px;padding:15px;font-size:1.02rem;font-weight:650;background:var(--red);color:var(--red-ink)}
+.primary.on{background:var(--ink);color:var(--bg)}
+.alt{flex:1;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:12px 8px;font-size:.92rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions>*{min-width:0}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.meter{height:12px;border-radius:3px;background:var(--meter);overflow:hidden}
+.meter i{display:block;height:100%;width:0%;background:var(--red);transition:width .06s linear}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.warn{font-size:.83rem;color:var(--muted);border-left:3px solid var(--red);padding-left:10px}
+.status{font-size:.86rem;min-height:1.1em}
+
+/* acil durum */
+.sos{align-items:center;text-align:center}
+.sosbtn{position:relative;width:190px;height:190px;border:0;background:none;padding:0;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border-radius:50%}
+.sosbtn svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.sosbtn .face{position:absolute;inset:16px;border-radius:50%;background:var(--red);color:var(--red-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:1.9rem;box-shadow:0 4px 0 rgba(0,0,0,.25);transition:transform .1s}
+.sosbtn.hold .face{transform:scale(.95);box-shadow:none}
+.sosbtn .face small{font-size:.75rem;font-weight:600;margin-top:2px}
+.direct{width:100%;text-align:center;text-decoration:none;border-radius:6px;padding:13px;font-weight:700;background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.direct.big{background:var(--ink);color:var(--bg)}
+
+/* kayıt */
+.rec-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle}
+.rec-dot.blink{animation:b 1s steps(2) infinite}
+@keyframes b{50%{opacity:.2}}
+@media (prefers-reduced-motion: reduce){.rec-dot.blink{animation:none}.sosbtn .face{transition:none}}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.item audio{width:100%}
+.item .acts{display:flex;gap:16px;align-items:center}
+.item a,.item .del{font-size:.9rem;color:var(--red);font-weight:600;background:none;border:0;padding:6px 0;text-decoration:underline}
+.link{word-break:break-all;font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;user-select:text;-webkit-user-select:text}
+.result{display:none;flex-direction:column;gap:8px}
+.result.show{display:flex}
+.dark-btn{width:100%;border:0;border-radius:6px;padding:15px;font-size:1.02rem;font-weight:650;background:var(--ink);color:var(--bg)}
+input,textarea{-webkit-user-select:text;user-select:text}
+.sel{width:100%;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:1rem}
+.lnk{display:block;text-align:center;text-decoration:none}
+.notice{display:none;background:var(--surface);border:1px solid var(--red);border-radius:6px;padding:10px 12px;font-size:.85rem}
+.notice.show{display:block}
+</style>
+<style>main[hidden]{display:none}.tabs{display:flex;max-width:480px;margin:0 auto;padding:10px 16px 0;gap:8px}.tabs button,.k button,.k a,.k input{-webkit-user-select:text;user-select:text;flex:1;font:inherit;font-weight:700;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:center}.tabs button{font-size:14px;padding:10px 4px}.tabs button[aria-selected=true]{background:var(--red);color:var(--red-ink)}.k{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface)}#ok{font-size:72px;text-align:center}</style>
+<style>.k #pi{flex:none;align-self:center;position:relative;width:min(100%,320px);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}#pi svg{width:100%;height:100%;pointer-events:none}#kadran{transform-origin:150px 150px;transition:transform .25s ease-out}#pi .h{transform-box:fill-box;transform-origin:center;transition:transform .25s ease-out,opacity .2s}</style>
+<style>.tabs{display:grid;grid-template-columns:1fr 1fr}.kutular{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kutu{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:700;font-size:14px;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:12px;background:var(--surface);color:var(--ink)}.kutu span{font-size:32px;color:var(--red)}.kutu[aria-expanded=true]{border-color:var(--red)}.makale{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;line-height:1.65}.makale h3{color:var(--red);margin:14px 0 6px}.makale ul{padding-left:20px}.makale p{margin:8px 0}.makale .dikkat{border-left:4px solid var(--red);padding-left:10px;font-weight:700}.makale .ara{display:block;text-align:center;margin-top:14px;padding:14px;border-radius:8px;background:var(--red);color:var(--red-ink);font-weight:700;text-decoration:none}</style>
+<style>.gez{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}.gez button{font:inherit;font-weight:700;padding:12px 18px;border:0;border-radius:8px;background:var(--red);color:var(--red-ink)}.gez button:disabled{opacity:.35}</style>
+<style>#ara{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);-webkit-user-select:text;user-select:text}#sonuc{display:flex;flex-direction:column;gap:6px}#sonuc button{font:inherit;text-align:left;padding:12px;border-radius:8px;border:1px solid var(--line);border-left:4px solid var(--red);background:var(--surface);color:var(--ink)}#sonuc small{display:block;color:var(--muted)}</style>
+</head>
+<body>
+<header>
+  <h1>Acil Durum ve Ses İzleme Sistemi</h1>
+  <p>Acil durum · Konum · Düdük · Ses · Kayıt</p>
+</header>
+<nav class="tabs" role="tablist"><button id="t1" role="tab" aria-selected="true">Acil</button><button id="t2" role="tab" aria-selected="false">Harita</button><button id="t3" role="tab" aria-selected="false">Araçlar</button><button id="t4" role="tab" aria-selected="false">Bilge</button></nav>
+<main>
+
+  <p id="secure" class="notice" role="alert">Mikrofon ve konum için bu sayfa güvenli (https) bağlantıyla açılmalı. Dosyayı doğrudan açtıysan bu özellikler çalışmayabilir.</p>
+
+  <section class="card sos" aria-label="Acil durum">
+    <h2>Acil durum</h2>
+    <p class="muted">112'yi aramak için tuşa 5 saniye basılı tut.</p>
+    <button id="sos" class="sosbtn" type="button" aria-label="Acil durum tuşu. 112'yi aramak için 5 saniye basılı tut.">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="var(--meter)" stroke-width="5"/>
+        <circle id="ring" cx="50" cy="50" r="46" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+      </svg>
+      <span class="face">112<small id="soslabel">Basılı tut</small></span>
+    </button>
+    <p id="sstatus" class="status muted" aria-live="polite"></p>
+    <a id="call" class="direct" href="tel:112">Basılı tutamıyorsan: 112'yi şimdi ara</a>
+  </section>
+
+  <section class="card" aria-label="Hızlı konum paylaşma">
+    <h2>Hızlı konum paylaş</h2>
+    <p class="muted">Tek dokunuşla tam konumunu al ve gönder.</p>
+    <button id="share" class="primary" type="button">Konumumu paylaş</button>
+    <div id="result" class="result">
+      <p id="acc" class="muted"></p>
+      <div id="link" class="link"></div>
+      <div class="actions">
+        <button id="wa" class="alt" type="button">WhatsApp</button>
+        <button id="sms" class="alt" type="button">SMS</button>
+        <button id="send" class="alt" type="button">Diğer…</button>
+      </div>
+      <div class="actions">
+        <button id="copy" class="alt" type="button">Kopyala</button>
+        <button id="open" class="alt" type="button">Haritada aç</button>
+      </div>
+    </div>
+    <p id="lstatus" class="status muted" aria-live="polite"></p>
+  </section>
+
+  
+
+  <section class="card" aria-label="Ses monitörü">
+    <h2>Ses monitörü</h2>
+    <button id="toggle" class="primary" type="button">Monitörü başlat</button>
+    <div>
+      <div class="row"><span class="muted">Mikrofon seviyesi</span><span id="db" class="muted">–</span></div>
+      <div class="meter" aria-hidden="true"><i id="bar"></i></div>
+    </div>
+    <div>
+      <div class="row"><label for="vol">Geri dönen ses</label><span id="volv" class="muted">60%</span></div>
+      <input id="vol" type="range" min="0" max="100" value="60">
+    </div>
+    <p class="warn">Kulaklık tak. Hoparlörde çınlama olur.</p>
+    <p id="mstatus" class="status muted" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-label="Konuşma kaydı">
+    <h2>Konuşma kaydı</h2>
+    <button id="recbtn" class="primary" type="button">Kaydı başlat</button>
+    <div class="row"><span class="muted"><span id="dot" class="rec-dot" style="display:none"></span><span id="rstate">Hazır</span></span><span id="timer" class="muted">00:00</span></div>
+    <div id="list" class="list"></div>
+    <p class="muted">Kayıtlar yalnızca bu sayfa açıkken saklanır. Sayfayı kapatmadan önce "İndir"i kullan. Kayıt sürerken sayfadan ayrılma, ekran açık kalır.</p>
+    <p id="rstatus" class="status muted" aria-live="polite"></p>
+  </section>
+
+  
+
+  
+
+</main>
+<main id="m2" hidden>
+<section class="card" aria-label="Navigasyon">
+    <h2>Navigasyon</h2>
+    <form id="navf" style="display:flex;flex-direction:column;gap:10px">
+      <label class="muted" for="to">Gidilecek yer</label>
+      <input id="to" class="sel" type="text" placeholder="Adres yaz" enterkeyhint="go" autocomplete="off">
+      <label class="muted" for="from">Başlangıç (boş bırakırsan mevcut konumun kullanılır)</label>
+      <div class="actions" style="flex-wrap:nowrap"><input id="from" class="sel" type="text" placeholder="Boş = konumum" autocomplete="off"><button id="locbtn" class="alt" type="button" style="flex:none;width:52px" aria-label="Konumumu al">◎</button></div>
+      <a id="lgo" class="primary lnk" href="#" target="_blank" rel="noopener">Google Maps'te aç</a>
+      <a id="lya" class="dark-btn lnk" href="#">Yandex Navigasyon'da aç</a>
+      <a id="lap" class="dark-btn lnk" href="#" target="_blank" rel="noopener">Apple Maps'te aç</a>
+    </form>
+    <p id="nst" class="status muted" aria-live="polite"></p>
+  </section>
+<section class="card" id="afad-resmi-harita" aria-label="AFAD acil toplanma alanları">
+    <h2>AFAD Acil Toplanma Alanları</h2>
+    <p class="muted">Resmî e-Devlet/AFAD sorgulama ekranı. Haritayı burada açmayı deneyebilirsin. Gömülü görünmezse resmî sayfayı ayrı aç.</p>
+    <iframe title="Resmî AFAD acil toplanma alanı sorgulama haritası" src="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-acil-toplanma-alani-sorgulama" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="display:block;width:100%;height:680px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"></iframe>
+    <a class="primary lnk" href="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-acil-toplanma-alani-sorgulama" target="_blank" rel="noopener">Resmî AFAD haritasını aç</a>
+    <a class="dark-btn lnk" href="https://www.afad.gov.tr" target="_blank" rel="noopener">AFAD ana sayfası</a>
+    <p class="warn">Not: e-Devlet güvenlik politikası nedeniyle haritanın başka bir sayfa içinde gösterilmesini engelleyebilir. Bu durumda yukarıdaki bağlantıyı kullan; e-Devlet girişi gerekebilir.</p>
+  </section>
+<section class="k"><h2>Yön bulma (GPS)</h2><p>Harita değildir; kuş uçuşu yön gösterir. Yolları ve engelleri bilmez.</p>
+<p id="kq">GPS aranıyor…</p><div id="ok" aria-hidden="true"></div><p id="kd" role="status"></p>
+<svg id="kc" viewBox="0 0 300 300" style="width:100%" role="img" aria-label="İz ve hedef çizimi, üst taraf kuzey"></svg>
+<button id="ki">İz kaydet</button><button id="kb">İzden geri dön</button>
+<select id="kl" aria-label="Hedef nokta" style="font:inherit;padding:12px"></select>
+<input id="kn" placeholder="Nokta adı: Ev, Toplanma alanı"><button id="ks">Bulunduğum yeri kaydet</button>
+<input id="kg" placeholder="Enlem, boylam: 39.92, 32.85"><button id="kk">Koordinatı kaydet</button><button id="kx">Seçili noktayı sil</button></section>
+</main>
+
+
+<main id="m3" hidden>
+<section class="card" aria-label="Düdük">
+    <h2>Düdük</h2>
+    <p class="muted">Enkaz altında veya kaybolduğunda dikkat çekmek için. Telefon sesini sonuna kadar aç. İnternetsiz çalışır.</p>
+    <div class="actions"><button id="wcont" class="primary" type="button" style="flex:1">Sürekli düdük</button><button id="wsos" class="primary" type="button" style="flex:1">SOS ritmi</button></div>
+    <p id="wst" class="status muted" aria-live="polite"></p>
+  </section>
+<section class="k"><h2>SOS flaş</h2><button id="fb">SOS flaşı başlat</button><p id="fd" role="status"></p></section>
+<section class="k"><h2>Pusula</h2><button type="button" id="pi" aria-label="Pusula harflerini Türkçe veya İngilizce yap" aria-pressed="false"><svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="145" fill="#0b0c0e" stroke="#c8102e" stroke-width="5"/><circle cx="150" cy="150" r="140" fill="none" stroke="#8d949c" stroke-width="2"/><g id="kadran"><path d="M150.0 26.0L150.0 11.0" stroke="#ff2d3f" stroke-width="3"/><path d="M161.6 17.5L162.1 11.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M173.1 19.0L174.1 13.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M183.1 26.4L186.0 15.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M195.5 25.0L197.5 19.4" stroke="#cfd3d8" stroke-width="1.2"/><path d="M206.2 29.5L208.7 24.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M214.0 39.1L219.5 29.6" stroke="#cfd3d8" stroke-width="1.2"/><path d="M226.3 41.1L229.7 36.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M235.5 48.1L239.3 43.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M237.7 62.3L248.3 51.7" stroke="#ff2d3f" stroke-width="3"/><path d="M251.9 64.5L256.5 60.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M258.9 73.7L263.9 70.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M260.9 86.0L270.4 80.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M270.5 93.8L276.0 91.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M275.0 104.5L280.6 102.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M273.6 116.9L284.3 114.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M281.0 126.9L286.9 125.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M282.5 138.4L288.5 137.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M274.0 150.0L289.0 150.0" stroke="#ff2d3f" stroke-width="3"/><path d="M282.5 161.6L288.5 162.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M281.0 173.1L286.9 174.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M273.6 183.1L284.3 186.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M275.0 195.5L280.6 197.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M270.5 206.2L276.0 208.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M260.9 214.0L270.4 219.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M258.9 226.3L263.9 229.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M251.9 235.5L256.5 239.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M237.7 237.7L248.3 248.3" stroke="#ff2d3f" stroke-width="3"/><path d="M235.5 251.9L239.3 256.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M226.3 258.9L229.7 263.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M214.0 260.9L219.5 270.4" stroke="#cfd3d8" stroke-width="1.2"/><path d="M206.2 270.5L208.7 276.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M195.5 275.0L197.5 280.6" stroke="#cfd3d8" stroke-width="1.2"/><path d="M183.1 273.6L186.0 284.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M173.1 281.0L174.1 286.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M161.6 282.5L162.1 288.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M150.0 274.0L150.0 289.0" stroke="#ff2d3f" stroke-width="3"/><path d="M138.4 282.5L137.9 288.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M126.9 281.0L125.9 286.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M116.9 273.6L114.0 284.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M104.5 275.0L102.5 280.6" stroke="#cfd3d8" stroke-width="1.2"/><path d="M93.8 270.5L91.3 276.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M86.0 260.9L80.5 270.4" stroke="#cfd3d8" stroke-width="1.2"/><path d="M73.7 258.9L70.3 263.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M64.5 251.9L60.7 256.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M62.3 237.7L51.7 248.3" stroke="#ff2d3f" stroke-width="3"/><path d="M48.1 235.5L43.5 239.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M41.1 226.3L36.1 229.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M39.1 214.0L29.6 219.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M29.5 206.2L24.0 208.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M25.0 195.5L19.4 197.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M26.4 183.1L15.7 186.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M19.0 173.1L13.1 174.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M17.5 161.6L11.5 162.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M26.0 150.0L11.0 150.0" stroke="#ff2d3f" stroke-width="3"/><path d="M17.5 138.4L11.5 137.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M19.0 126.9L13.1 125.9" stroke="#cfd3d8" stroke-width="1.2"/><path d="M26.4 116.9L15.7 114.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M25.0 104.5L19.4 102.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M29.5 93.8L24.0 91.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M39.1 86.0L29.6 80.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M41.1 73.7L36.1 70.3" stroke="#cfd3d8" stroke-width="1.2"/><path d="M48.1 64.5L43.5 60.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M62.3 62.3L51.7 51.7" stroke="#ff2d3f" stroke-width="3"/><path d="M64.5 48.1L60.7 43.5" stroke="#cfd3d8" stroke-width="1.2"/><path d="M73.7 41.1L70.3 36.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M86.0 39.1L80.5 29.6" stroke="#cfd3d8" stroke-width="1.2"/><path d="M93.8 29.5L91.3 24.0" stroke="#cfd3d8" stroke-width="1.2"/><path d="M104.5 25.0L102.5 19.4" stroke="#cfd3d8" stroke-width="1.2"/><path d="M116.9 26.4L114.0 15.7" stroke="#cfd3d8" stroke-width="1.2"/><path d="M126.9 19.0L125.9 13.1" stroke="#cfd3d8" stroke-width="1.2"/><path d="M138.4 17.5L137.9 11.5" stroke="#cfd3d8" stroke-width="1.2"/><g transform="translate(150.0,44.0)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="800" fill="#ff2d3f">K</text></g><g transform="translate(226.4,73.6)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">KD</text></g><g transform="translate(256.0,150.0)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="800" fill="#fff">D</text></g><g transform="translate(226.4,226.4)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">GD</text></g><g transform="translate(150.0,256.0)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="800" fill="#fff">G</text></g><g transform="translate(73.6,226.4)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">GB</text></g><g transform="translate(44.0,150.0)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="800" fill="#fff">B</text></g><g transform="translate(73.6,73.6)"><text class="h" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">KB</text></g><path d="M150 62L164 150H136Z" fill="#ff2d3f"/><path d="M150 238L164 150H136Z" fill="#cfd3d8"/></g><circle cx="150" cy="150" r="13" fill="#111" stroke="#c8102e" stroke-width="4"/><path d="M150 24L138 2H162Z" fill="#fff" stroke="#c8102e" stroke-width="2"/></svg></button><p id="pd" role="status">Pusula bekleniyor…</p><p>Kırmızı uç manyetik kuzeyi gösterir; üstteki beyaz ok telefonun baktığı yöndür. Telefonu sekiz çizerek ayarla. Harf dilini değiştirmek için pusulaya dokun. Telefonu düz tut, metal ve mıknatıstan uzaklaş.</p></section>
+</main>
+<main id="m4" hidden>
+<h2>Bilge</h2><p>Bu rehber hiç yardım olmadığı durum için yazıldı. Telefon çekiyorsa önce 112’yi ara.</p>
+<input type="search" id="ara" placeholder="Rehberlerde ara: kanama, mantar, sel…" aria-label="Rehberlerde ara" autocomplete="off"><p id="arabilgi" role="status"></p><div id="sonuc"></div>
+<div class="kutular"><button type="button" class="kutu" data-m="ilk" aria-expanded="false"><span aria-hidden="true">✚</span>İlk Yardım Rehberi</button><button type="button" class="kutu" data-m="doga" aria-expanded="false"><span aria-hidden="true">▲</span>Doğada Su ve Gıda</button><button type="button" class="kutu" data-m="deprem" aria-expanded="false"><span aria-hidden="true">⚠</span>Deprem ve Enkaz</button><button type="button" class="kutu" data-m="afet" aria-expanded="false"><span aria-hidden="true">≋</span>Yangın, Sel, Fırtına</button><button type="button" class="kutu" data-m="yon" aria-expanded="false"><span aria-hidden="true">✦</span>Yön Bulma</button><button type="button" class="kutu" data-m="canta" aria-expanded="false"><span aria-hidden="true">▣</span>Acil Çantası</button><button type="button" class="kutu" data-m="ilet" aria-expanded="false"><span aria-hidden="true">☎</span>Haberleşme</button><button type="button" class="kutu" data-m="barinak" aria-expanded="false"><span aria-hidden="true">⌂</span>Barınak</button><button type="button" class="kutu" data-m="kesinti" aria-expanded="false"><span aria-hidden="true">ϟ</span>Kesintiler</button><button type="button" class="kutu" data-m="sicak" aria-expanded="false"><span aria-hidden="true">☀</span>Sıcak ve Soğuk</button><button type="button" class="kutu" data-m="zehir" aria-expanded="false"><span aria-hidden="true">☠</span>Zehirli Canlılar</button></div>
+<article class="makale" id="mk-ilk" hidden><section class="sl"><h2>İlk yardım nedir?</h2><p>İlk yardım, eldeki imkânlarla hayatta kalmak için yapılan ilk müdahaledir. Amaç hayatı korumak ve durumun kötüleşmesini önlemektir. Üç temel adım vardır.</p><ul><li><b>Koru:</b> Önce kendi güvenliğini, sonra yaralınınkini sağla.</li><li><b>Değerlendir:</b> En tehlikeli sorunu bul.</li><li><b>Kurtar:</b> Bildiğin ölçüde müdahale et.</li></ul><p class="dikkat">Bu rehber genel bilgidir, uygulamalı eğitimin yerini tutmaz.</p></section><section class="sl" hidden><h2>Önce kendine bak</h2><ul><li>Güvende misin?</li><li>Kanayan yerin var mı?</li><li>Nefesin rahat mı?</li><li>En tehlikeli sorundan başla</li></ul></section><section class="sl" hidden><h2>Bilinç ve solunum</h2><p>Ortam güvenliyse omuzlarına hafifçe dokunup yüksek sesle “İyi misin?” diye sor.</p><ul><li>Yanıt yoksa başı geriye itip çeneyi kaldırarak hava yolunu aç.</li><li>En fazla 10 saniye bak, dinle, hisset.</li><li>Normal soluyorsa ve travma şüphesi yoksa yan yatır, solunumu izle.</li><li>Solumuyorsa veya yalnızca iç çeker gibi soluyorsa temel yaşam desteğine başla.</li></ul></section><section class="sl" hidden><h2>Temel yaşam desteği (yetişkin)</h2><p>Kalp durmasında her saniye önemlidir. Sert bir zemine sırtüstü yatır.</p><ul><li>Göğüs kemiğinin alt yarısına iki elini üst üste koy.</li><li>Dakikada 100–120 hızla, 5–6 cm derinlikte bas; göğsün geri yükselmesine izin ver.</li><li>Eğitimliysen 30 bası, 2 soluk; değilsen yalnız bası yap.</li><li>Otomatik şok cihazı (OED) varsa aç ve sesli talimatını izle.</li></ul><p class="dikkat">Çocuk ve bebekte teknik farklıdır; daha yumuşak bas, derinlik göğsün üçte biri olsun.</p><p class="dikkat">Yardım yoksa, tek başınaysan: Kendine kalp masajı yapamazsın. Başkasına yapıyorsan sürdür: kişi normal solumaya başlarsa, ortam tehlikeli olursa veya tükenirsen dur. Yardımın gelmesi imkânsızsa ve yaklaşık 30 dakikada hiçbir yaşam belirtisi yoksa bırakabilirsin; soğukta kalmış, suda boğulmuş veya yıldırım çarpmış kişide daha uzun dene.</p></section><section class="sl" hidden><h2>Boğulma (tıkanma)</h2><p>Kişi öksürebiliyorsa öksürmeye teşvik et. Konuşamıyor, soluyamıyorsa hemen müdahale et.</p><ul><li>1 yaş ve üstü: 5 sırt vuruşu, ardından 5 karın basısı; sırayla sürdür.</li><li>1 yaş altı: 5 sırt vuruşu, ardından 5 göğüs basısı. Karnına basma.</li><li>Ağzında görmediğin cismi parmakla arama.</li><li>Bilinç kaybolursa temel yaşam desteğine başla.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Güçlü öksür. Yumruğunu göbeğin üstüne koy, diğer elinle içeri-yukarı sertçe bastır veya karnının üstünü sandalye arkalığına çarp.</p></section><section class="sl" hidden><h2>Kanamalar</h2><p>Ciddi kanama dakikalar içinde hayati tehlike yaratır.</p><ul><li>Temiz bezle yaranın üstüne sürekli ve güçlü bastır.</li><li>Bez kanla dolarsa kaldırma, üstüne yenisini koy.</li><li>Kol veya bacakta durmayan hayati kanamada turnike uygula ve saatini yaz.</li><li>Saplanan cismi çıkarma.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Kendin bastır, sonra sıkı sar. Hayati kol-bacak kanamasında turnikeyi yaranın 5–7 cm yukarısına bağla, kanama durana dek sık, saatini yaz, gevşetme.</p></section><section class="sl" hidden><h2>Şok</h2><p>Şokta organlara yeterli kan gitmez. Cilt soğuk ve nemli, nabız hızlı olabilir.</p><ul><li>Sırtüstü yatır; yaralanma engel değilse bacaklarını yaklaşık 30 cm kaldır.</li><li>Üstünü örterek sıcak tut.</li><li>Yiyecek ve içecek verme.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Uzan, bacaklarını yükselt, yerden yalıt ve örtün. Bilincin açıksa, karın yaran yoksa ve yardım günlerce gelmeyecekse küçük yudumlarla su iç.</p></section><section class="sl" hidden><h2>Yanıklar</h2><p>Amaç dokuyu hemen soğutmaktır.</p><ul><li>20 dakika serin akan su altında tut.</li><li>Şişmeden yüzük ve saati çıkar; yapışan giysiyi çekme.</li><li>Buz, diş macunu, yoğurt sürme; kabarcıkları patlatma.</li><li>Geniş veya derin yanıkta dinlen, yarayı örtülü ve temiz tut.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Soğut, temiz ve yapışmayan örtüyle kapat, az az sık su iç. Ateş, kötü koku ve yayılan kızarıklık enfeksiyondur; yarayı temiz tut.</p></section><section class="sl" hidden><h2>Kırık ve baş-boyun yaralanması</h2><p>Yanlış hareket ettirmek zararı büyütebilir.</p><ul><li>Kırık bölgeyi bulunduğu şekilde sabitle, düzeltmeye çalışma.</li><li>Burkulmada dinlendir, soğuk uygula, yükseğe kaldır.</li><li>Boyun veya omurga şüphesinde yakın tehlike yoksa kıpırdatma.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Dal veya kartonla, araya yumuşak bez koyarak sabitle. Parmaklar morarır veya uyuşursa bağı gevşet. Ağırlık verme.</p></section><section class="sl" hidden><h2>Trafik, ev ve elektrik kazaları</h2><p>Önce kendini tehlikeye atmayacağından emin ol.</p><ul><li>Trafikte dörtlüleri yak, uyarı işareti koy, motoru durdur.</li><li>Elektrik çarpmasında akımı kesmeden yaralıya dokunma.</li><li>Zehirlenmede kusturma; dinlen ve belirtilerini izle.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Tehlikeden kendin uzaklaş, kanamanı durdur. Boynun ağrıyorsa zorunlu olmadıkça başını çevirme.</p></section><section class="sl" hidden><h2>Nöbet ve bayılma</h2><p>Sakin kal ve kişiyi çarpmalardan koru.</p><ul><li>Nöbette ağzına bir şey koyma, zorla tutma.</li><li>Nöbetin süresini tut, sonrasında yan yatır ve solunumu izle.</li><li>Bayılanı sırtüstü yatır, bacaklarını kaldır.</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Nöbetin geldiğini hissedersen sudan, ateşten ve yüksekten uzaklaş, yere yan uzan. Sonrasında dinlen, kendini kontrol et.</p></section><section class="sl" hidden><h2>Göğüs ağrısı</h2><ul><li>Her türlü eforu bırak</li><li>Oturt ve dinlendir</li><li>Sıkan giysileri gevşet</li><li>Araç kullanmasına izin verme</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Efor yapma, yarı otur. Alerjin ve kanama sorunun yoksa 150–300 mg aspirin çiğne.</p></section><section class="sl" hidden><h2>İnme belirtileri</h2><ul><li>Yüzde kayma</li><li>Kolda güçsüzlük</li><li>Konuşma bozukluğu</li><li>Belirtinin başladığı saati yaz</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Aspirin alma. Güvenli yerde yan uzan. Rahat yutamıyorsan hiçbir şey yeme ve içme.</p></section><section class="sl" hidden><h2>Düşük kan şekeri</h2><ul><li>Titreme, terleme, dalgınlık olabilir</li><li>Bilinci açık ve yutabiliyorsa şekerli içecek ver</li><li>Bilinci kapalıysa ağzına bir şey verme</li></ul></section><section class="sl" hidden><h2>Ağır alerji</h2><ul><li>Dudak ve dilde şişme, nefes darlığı</li><li>Nefes darsa dik otur</li><li>Varsa adrenalin kalemi uygula</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Hemen adrenalin kalemini uyluğunun dışına uygula. Uzan; nefes darsa otur. Düzelmezse ikinci kalemi 5 dakika sonra uygula.</p></section><section class="sl" hidden><h2>Burun kanaması</h2><ul><li>Başı hafif öne eğ</li><li>Burnun yumuşak kısmını 10 dakika sık</li><li>Durmazsa 10 dakika daha sık, burnunu karıştırma</li></ul></section><section class="sl" hidden><h2>Göz yaralanması</h2><ul><li>Ovma</li><li>Kimyasalda 20 dakika bol suyla yıka</li><li>Saplanan cismi çıkarma</li><li>Gözü temiz ve gevşek örtüyle kapat</li></ul></section><section class="sl" hidden><h2>Kopan uzuv ve diş</h2><ul><li>Kanamayı durdur</li><li>Uzvu temiz beze sar, poşete koy, poşeti buzlu suya yerleştir</li><li>Dişi taç kısmından tut, yuvasına nazikçe yerleştirip temiz bezi ısır (süt dişini yerleştirme)</li></ul></section><section class="sl" hidden><h2>Suda boğulma</h2><ul><li>Kendin atlamadan ip, dal veya can simidi uzat</li><li>Sudan çıkınca solunumuna bak</li><li>Solumuyorsa eğitimliysen önce 5 soluk, sonra 30 bası 2 soluk</li></ul></section><section class="sl" hidden><h2>İlk yardım çantası</h2><ul><li>Steril gazlı bez ve sargı</li><li>Yara bandı ve flaster</li><li>Eldiven ve makas</li><li>Turnike</li><li>Termal battaniye</li></ul></section><section class="sl" hidden><h2>Yara temizliği ve enfeksiyon</h2><ul><li>Önce kanamayı durdur</li><li>Ellerini yıka</li><li>Yarayı bol temiz suyla yıka</li><li>Derin ve kirli yarayı dikme veya sıkıca yapıştırma</li><li>Temiz örtüyle kapat, her gün bak</li></ul><p class="dikkat">Yayılan kızarıklık, irin, kötü koku ve ateş tehlike işaretidir.</p></section><section class="sl" hidden><h2>Kafa darbesi</h2><ul><li>Dinlen, boynu zorlama</li><li>Darbenin saatini yaz</li><li>Sargıyı hafif tut, çökük yere bastırma</li><li>Aspirin alma</li></ul><p class="dikkat">Artan baş ağrısı, tekrarlayan kusma, eşit olmayan göz bebekleri veya uyku hali ağır durum işaretidir.</p></section><section class="sl" hidden><h2>Göğüs ve karın yaraları</h2><ul><li>Saplanan cismi çıkarma, sabitle</li><li>Göğüsteki delik yarayı hava geçirmez biçimde kapatma</li><li>Dışarı çıkan organı içeri itme, temiz nemli bezle ört</li><li>Karın yarasında dizleri bükülü yat, yeme ve içme</li></ul></section><section class="sl" hidden><h2>İshal ve susuzluk</h2><ul><li>Küçük yudumlarla sık iç</li><li>Hazır tuz yoksa: 1 litre temiz su, 6 silme çay kaşığı şeker, yarım çay kaşığı tuz</li><li>Kusarsan 10 dakika bekle, yine başla</li></ul><p class="dikkat">Ölçüyü artırma; fazla tuz zararlıdır.</p></section><section class="sl" hidden><h2>Ayak bakımı</h2><ul><li>Ayağını kuru tut</li><li>Vuran yeri su toplamadan bantla</li><li>Su toplamasını patlatma</li><li>Uyuşma ve renk değişimini kontrol et</li></ul></section><section class="sl" hidden><h2>Unutma</h2>
+<p>Yaralıya bilinçsizce ilaç verilmemelidir.</p>
+<p>Yapılacak müdahale kişinin durumuna uygun olmalıdır.</p>
+<p>Mümkünse profesyonel sağlık ekiplerinin yönlendirmeleri takip edilmelidir.</p>
+<h3>Sonuç</h3>
+<p>İlk yardım, hayat kurtarabilecek çok önemli bir bilgi ve beceridir. Trafik kazalarında, ev kazalarında, yanıklarda, kanamalarda ve ani rahatsızlıklarda doğru müdahale büyük önem taşır. Her bireyin temel ilk yardım eğitimi alması, acil durumlarda daha bilinçli hareket etmesini sağlar. Unutulmamalıdır ki yanlış yapılan bir müdahale yaralıya zarar verebilir. Bu nedenle ilk yardım eğitimi almak ve bilgileri doğru uygulamak herkesin sorumluluğudur.</p>
+</section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-doga" hidden><section class="sl"><h2>Öncelik sırası</h2><p>Doğada en büyük hata paniktir. Önce hayatını en hızlı tehdit eden şeyi çöz.</p><ul><li>Yaralanma ve güvenlik</li><li>Soğuk, sıcak ve yağıştan korunma</li><li>Su</li><li>Yardım çağırma</li><li>Yiyecek</li></ul><p class="dikkat">Yiyecek aramak çoğu zaman en acil iş değildir.</p></section><section class="sl" hidden><h2>Kaybolursan: DUR</h2><p>Yürümeye devam etmek durumu kötüleştirebilir.</p><ul><li>Dur ve sakinleş</li><li>Düşün: en son nereyi tanıyordun?</li><li>Gözlemle: hava, ışık, su, tehlikeler, telefon</li><li>Planla: çoğu durumda yerinde kalıp görünür ol</li></ul><p class="dikkat">Konumunu not et ve pilini koru.</p></section><section class="sl" hidden><h2>Yardım çağırma</h2><p>Seni görülür ve duyulur yap.</p><ul><li>Düdükle üç kez çal, bekle, tekrarla</li><li>Açık alana parlak kumaş ser</li><li>Aynayla güneş ışığını yansıt</li><li>Yere büyük SOS yaz</li><li>Gece fenerle aralıklı işaret ver</li></ul></section><section class="sl" hidden><h2>Barınak</h2><p>Soğuk, rüzgâr ve ıslaklık vücut ısısını hızla düşürür.</p><ul><li>Dere yatağı, çığ yolu, kuru ağaç ve kaya düşme alanından uzak dur</li><li>Yerden yalıtım için kuru yaprak veya çanta ser</li><li>Küçük barınak daha kolay ısınır</li><li>Başını ve boynunu örtülü, giysini kuru tut</li></ul></section><section class="sl" hidden><h2>Ateş</h2><p>Ateş ısıtır, su kaynatır ve işaret verir; yanlış yerde yangın çıkarır.</p><ul><li>Toprak veya taş üstünde, küçük yak</li><li>Çıra, ince dal, kalın dal sırasıyla hazırla</li><li>Çadır veya kapalı alanda asla ateş ya da mangal yakma</li><li>Ayrılmadan söndür, külün soğuduğunu kontrol et</li></ul><p class="dikkat">Kuru ve rüzgârlı havada veya yasak olan yerde dikkat: yangın senden hızlıdır.</p></section><section class="sl" hidden><h2>Su: nerede aranır?</h2><p>Su bitmeden aramaya başla.</p><ul><li>Vadi tabanları ve aşağı eğimler</li><li>Sık yeşil bitki örtüsü</li><li>Kuş ve böcek hareketi iz verebilir, garanti değildir</li><li>Kaynak ve akan su, durgun sudan genellikle iyidir</li></ul><p class="dikkat">Berrak görünen su da mikrop taşıyabilir.</p></section><section class="sl" hidden><h2>Su toplama</h2><p>Arıtılacak su biriktirmenin yolları.</p><ul><li>Yağmuru temiz örtü ve kaplara topla</li><li>Temiz bezle çiy topla</li><li>Karı ve buzu yemeden önce erit</li><li>Zehirsiz olduğunu bildiğin yapraklı dala güneşte şeffaf poşet bağla</li></ul><p class="dikkat">Bu yöntemlerle az su çıkabilir.</p></section><section class="sl" hidden><h2>Kaynatarak arıtma</h2><p>Mikroplara karşı en güvenilir yöntemdir.</p><ul><li>Bulanık suyu dinlendir ve bezden süz</li><li>Fokurdayarak en az 1 dakika kaynat</li><li>2000 metre üstünde 3 dakika kaynat</li><li>Kapalı ve temiz kapta sakla</li></ul><p class="dikkat">Süzmek tek başına arıtmaz. Kaynatma kimyasal ve yakıt kirliliğini gidermez.</p></section><section class="sl" hidden><h2>Çamaşır suyu ve güneş</h2><p>Kaynatamıyorsan kullanılabilecek yöntemler.</p><ul><li>Yalnız kokusuz, katkısız ve oranı yazılı çamaşır suyu kullan</li><li>Yaklaşık %5’lik üründen 1 litre berrak suya 2 damla, bulanık veya çok soğuk suya 4 damla</li><li>Karıştır, en az 30 dakika beklet</li><li>Güneş yöntemi: berrak suyu en çok 2 litrelik şeffaf PET şişede 6 saat tam güneşte, bulutluysa 2 gün tut</li></ul><p class="dikkat">Arıtma tableti varsa etiketine uy.</p></section><section class="sl" hidden><h2>Bunları içme</h2><p>Susuzluk kötü karar verdirir.</p><ul><li>Deniz suyu veya tuzlu su</li><li>İdrar ve kan</li><li>Alkol</li><li>Yakıt, tarım ilacı veya maden atığı karışmış olabilecek su</li></ul></section><section class="sl" hidden><h2>Suyu ve gücü koru</h2><p>Terlemeyi azaltmak da su kazandırır.</p><ul><li>Sıcakta gölgede dinlen, serin saatlerde hareket et</li><li>Suyu aşırı kısma</li><li> susadıkça yudumla</li><li>Koyu idrar ve baş dönmesi susuzluk belirtisidir</li><li>Su çok azsa fazla yemek yeme</li></ul></section><section class="sl" hidden><h2>Gıda bulma</h2><p>Emin olmadığın hiçbir şeyi yeme.</p><ul><li>Önce yanındaki yiyecekleri planlı tüket</li><li>Yalnız kesin tanıdığın meyve ve bitkileri ye</li><li>Mantar yeme: zehirlisi yenilenine çok benzeyebilir</li><li>Tadarak veya hayvanlara bakarak güvenli olduğuna karar verme</li></ul><p class="dikkat">Acı badem kokusu, süt gibi öz veya tanımadığın tohum görürsen uzak dur.</p></section><section class="sl" hidden><h2>Hayvansal gıda</h2><p>Çiğ tüketim hastalık ve parazit riski taşır.</p><ul><li>Balık ve eti içi iyice pişene kadar pişir</li><li>Ölü bulduğun veya hasta görünen hayvanı yeme</li><li>Kurbağa, salyangoz gibi canlıları tanımadan yeme</li><li>Avlanma ve balıkçılık kurallarına uy</li></ul></section><section class="sl" hidden><h2>Gıda güvenliği</h2><p>İshal ve kusma susuzluğu hızlandırır.</p><ul><li>Ellerini ve kapları temizle</li><li>Şişmiş, sızdıran veya kötü kokan konserveyi at</li><li>Çiğ ve pişmiş gıdayı ayır</li><li>Yiyeceği kapalı ve barınaktan uzak tut</li></ul></section><section class="sl" hidden><h2>Soğuk ve sıcak çarpması</h2><p>İkisi de hayati tehlikedir.</p><ul><li>Titreme, peltek konuşma, sersemlik: ıslak giysiyi çıkar, yalıt, gövdeyi ısıt</li><li>Donan yeri ovma</li><li>Sıcak deri ve bilinç bulanıklığı: gölgeye al, hemen ve güçlü biçimde soğut</li></ul><p class="dikkat">Belirti geçene kadar efor harcama.</p></section><section class="sl" hidden><h2>Yılan, kene, hayvan ısırığı</h2><p>Panik yapma ve sakin kal.</p><ul><li>Yılan ısırığında uzvu hareketsiz tut</li><li> kesme, emme, buz veya turnike uygulama</li><li>Keneyi ince uçlu cımbızla deriye en yakın yerden düz çek, sonra ateş ve döküntü için yarayı izle</li><li>Hayvan ısırığını 15 dakika sabunlu suyla yıka, kuduz aşısı şarttır, güçlüyken aşıya ulaşmaya çalış</li></ul></section><section class="sl" hidden><h2>Yola çıkmadan</h2><p>En iyi hayatta kalma hazırlıktır.</p><ul><li>Rotanı ve dönüş saatini birine bildir</li><li>Su, yiyecek, fazladan giysi, yağmurluk</li><li>Düdük, fener, çakmak, ilk yardım çantası</li><li>Harita, pusula, dolu telefon ve yedek batarya</li><li>Düzenli ilaçların</li></ul></section><section class="sl" hidden><h2>Yanındaki eşyalar</h2><ul><li>Elindekileri say</li><li>Poşet, bez, kap ve ip çok işe yarar</li><li>Telefonu kapalı ve sıcak tutmak pili korur</li></ul></section><section class="sl" hidden><h2>Gece hazırlığı</h2><ul><li>Kararmadan barınak, su ve ışığı hazırla</li><li>Gece su aramaya çıkma</li></ul></section><section class="sl" hidden><h2>Grupla paylaşım</h2><ul><li>Su ve yiyeceği açıkça planla</li><li>Çocuk, hasta ve yaralıyı gözet</li></ul></section><section class="sl" hidden><h2>Moral</h2><ul><li>Küçük hedefler koy</li><li>Görevleri paylaş</li><li>Umudunu ve düzenini koru</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-deprem" hidden><section class="sl"><h2>Deprem anı: Çök, Kapan, Tutun</h2><p>Sarsıntı başladığında koşma, bulunduğun yerde korun.</p><ul><li>Çök: dizlerinin üstüne in</li><li>Kapan: başını ve enseni koru, sağlam masa altı veya yanına gir</li><li>Tutun: sarsıntı bitene kadar bırakma</li></ul><p class="dikkat">Masa yoksa iç duvar dibinde, camdan ve devrilecek eşyadan uzakta korun.</p></section><section class="sl" hidden><h2>Bina içinde yapma</h2><p>En sık yaralanmalar hareket ederken olur.</p><ul><li>Merdivene ve asansöre koşma</li><li>Balkona çıkma, pencereden atlama</li><li>Cam, dolap, avize altında durma</li><li>Ocak açıksa yalnız güvenliyse kapat</li></ul></section><section class="sl" hidden><h2>Yataktaysan veya hareket kısıtlıysa</h2><p>Yerin güvenli değilse zorla yer değiştirme.</p><ul><li>Yatakta kal, yastıkla başını koru</li><li>Tekerlekli sandalyede frenleri kilitle, başını kapat</li><li>Kalabalıkta kapıya hücum etme</li></ul></section><section class="sl" hidden><h2>Dışarıda, araçta, kıyıda</h2><p>Bulunduğun yere göre davran.</p><ul><li>Dışarıda bina, direk, ağaç ve duvardan uzaklaş</li><li>Araçta köprü ve tünel dışında güvenli yerde dur, içeride kal</li><li>Dağlık yerde kaya düşmesine ve heyelana dikkat et</li></ul><p class="dikkat">Kıyıda güçlü veya uzun sarsıntı hissedersen uyarı bekleme, yükseğe ve içeriye git.</p></section><section class="sl" hidden><h2>Sarsıntı durunca</h2><p>Artçı sarsıntı olabilir.</p><ul><li>Kendini ve yanındakileri kontrol et</li><li>Gaz kokusu varsa çakmak ve elektrik düğmesi kullanma</li><li>Güvenliyse gazı, elektriği, suyu kapat</li><li>Ayakkabı giy, çantanı al, merdivenden çık</li><li>Toplanma alanına git, hasarlı binaya dönme</li></ul></section><section class="sl" hidden><h2>Enkaz altında: ilk dakikalar</h2><p>Panik nefesini ve gücünü tüketir.</p><ul><li>Yavaş nefes al</li><li>Kendini kontrol et, kanama varsa bastır</li><li>Ağzını ve burnunu bezle kapat</li><li>Üstündeki yükü zorlayıp çökme yaratma</li><li>Ateş, çakmak, kibrit yakma</li></ul></section><section class="sl" hidden><h2>Sesini duyurma</h2><p>Bağırmak seni çabuk yorar ve toz yutturur.</p><ul><li>Düdüğün varsa üç kez çal, ara ver</li><li>Boruya veya duvara üçer kez vur</li><li>Bir ses duyarsan yanıt ver</li><li>“Sesimi duyan var mı?” sorusuna ses veya vuruşla karşılık ver</li></ul></section><section class="sl" hidden><h2>Telefonu kullanma</h2><p>Pil hayatın kadar değerli.</p><ul><li>Pili ileride lazım olacak diye sakla</li><li>Kısa mesajla adres, kat, oda ve durumunu yaz</li><li>Parlaklığı kıs, pil tasarrufunu aç</li><li>Gereksiz uygulama ve feneri kapat</li></ul><p class="dikkat">Araçlar sekmesindeki düdük ve flaş pil harcar, aralıklı kullan.</p></section><section class="sl" hidden><h2>Beklerken vücudunu koru</h2><p>Kurtarma saatler veya günler sürebilir.</p><ul><li>Üşümemek için ne varsa sar</li><li>Oynatabildiğin el ve ayakları ara ara hareket ettir</li><li>Temiz suyun varsa küçük yudumlarla iç</li><li>Deniz suyu, idrar veya alkol içme</li><li>Saat ve sesleri takip ederek zihnini meşgul tut</li></ul></section><section class="sl" hidden><h2>Uzun süre sıkışan uzuv</h2><p>Ezilme sendromu kurtarıldıktan sonra bile hayati olabilir.</p><ul><li>Sıkışmanın başladığı saati aklında tut</li><li>Güvenli ve mümkünse yükü geciktirmeden kaldır</li><li>Kurtulunca uzan; idrar koyulaşır veya azalırsa durum ciddidir</li></ul><p class="dikkat">Hemen çökme veya yangın tehlikesi varsa güvenlik önceliklidir; tehlikeden uzaklaş.</p><p class="dikkat">Yardım yoksa, tek başınaysan: Ezen yükü, yeni çökme yaratmadan yapabiliyorsan olabildiğince erken kaldır. Sırf ezildiği için turnike bağlama; turnike yalnız durmayan hayati kanama içindir. Çıkınca ağrı olmasa da hayati tehlike sürebilir, güçlüyken yardım bulmaya çalış.</p></section><section class="sl" hidden><h2>Enkazda ses duyarsan</h2><p>Eğitimsiz müdahale yeni çökme yaratabilir.</p><ul><li>Sesin geldiği yeri işaretle</li><li>Çevreden sessizlik iste</li><li>İçeridekiyle konuş, moral ver</li><li>Ağır parçaları rastgele çekme, enkaza girme</li><li>Küçük parçaları tek tek, taşıyıcılara dokunmadan al</li></ul></section><section class="sl" hidden><h2>Deprem öncesi hazırlık</h2><p>Bugün yapılan hazırlık o gün hayat kurtarır.</p><ul><li>Dolap ve ağır eşyaları duvara sabitle</li><li>Ailece buluşma yeri ve şehir dışı iletişim kişisi belirle</li><li>Çanta: su, dayanıklı yiyecek, fener, düdük, radyo, pil, ilaç, ilk yardım, belge kopyaları</li><li>Binanı uzmana kontrol ettir, DASK’ını yaptır</li></ul></section><section class="sl" hidden><h2>Okulda</h2><ul><li>Sıranın yanında veya altında Çök, Kapan, Tutun</li><li>Öğretmeni dinle</li><li>Sarsıntı bitince sırayla çık</li></ul></section><section class="sl" hidden><h2>İş yerinde</h2><ul><li>Raf ve makinelerden uzaklaş</li><li>Güvenliyse makineyi durdur</li><li>Acil çıkış planını uygula</li></ul></section><section class="sl" hidden><h2>Alışveriş ve kalabalık</h2><ul><li>Rafların devrilebileceğini unutma</li><li>Başını koru</li><li>Çıkışa yığılma</li></ul></section><section class="sl" hidden><h2>Bebek ve çocukla</h2><ul><li>Çocuğu gövdenle koru</li><li>Sarsıntıda taşımaya çalışma</li><li>Sakin konuş</li></ul></section><section class="sl" hidden><h2>Artçı sarsıntılar</h2><ul><li>Yine Çök, Kapan, Tutun</li><li>Hasarlı duvar ve bacalardan uzak dur</li></ul></section><section class="sl" hidden><h2>Toplanma alanında</h2><ul><li>Varlığını bildir</li><li>Kayıpların adını ve son görüldüğü yeri yaz</li><li>Hasarlı binaya eşya almaya dönme</li></ul></section><section class="sl" hidden><h2>Enkazda çocukla</h2><ul><li>Yakın durup sıcak tut</li><li>Sakin bir sesle konuş</li><li>Ses işaretini sırayla yapın</li></ul></section><section class="sl" hidden><h2>Kurtarılırken</h2><ul><li>Çıkarken acele etme</li><li>Yaralarını ve sıkışma süresini söyle</li><li>Kendi başına ani hareket etme</li></ul></section><section class="sl" hidden><h2>Sonraki günler</h2><ul><li>Korku ve uykusuzluk olabilir</li><li>Konuş ve destek iste</li><li>Günlük düzen kur, uyu ve yaşadıklarını yaz</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-afet" hidden><section class="sl"><h2>Yangın: ilk saniyeler</h2><p>Yangın çok hızlı büyür; küçük bir alev kısa sürede odayı sarabilir.</p><ul><li>“Yangın var” diye bağırarak herkesi uyar</li><li>Dışarı çık, eşya toplamaya çalışma</li><li>Güvenli uzaklıkta kal</li><li>İçeri geri girme</li></ul><p class="dikkat">Söndürmeye çalışmak kaçmaktan önce gelmez.</p></section><section class="sl" hidden><h2>Dumandan kaçış</h2><p>Zehirli duman alevden önce öldürebilir.</p><ul><li>Eğil veya emekleyerek ilerle, temiz hava aşağıdadır</li><li>Ağzını ve burnunu bezle kapat</li><li>Arkandan kapıları kapat</li><li>Asansör kullanma, merdivenden in</li></ul><p class="dikkat">Islak bez zehirli gazı süzmez; oyalanmadan çık.</p></section><section class="sl" hidden><h2>Kapalı kapı ve mahsur kalma</h2><p>Kapının arkasında alev olabilir.</p><ul><li>Açmadan önce elinin tersiyle kapıyı ve kolu yokla</li><li>Sıcaksa açma, başka yol kullan</li><li>Çıkamıyorsan kapıyı kapat, altını bezle tıka</li><li>Pencereyi az aç, başını dumanın altında tut</li><li>Yüksekten atlama</li></ul></section><section class="sl" hidden><h2>Yangın söndürücü</h2><p>Yalnız küçük yangında, arkanda açık çıkış varken kullan.</p><ul><li>Pimi çek</li><li>Hortumu alevin dibine yönelt</li><li>Kolu sık</li><li>Sağa sola süpür</li></ul><p class="dikkat">Duman artıyorsa veya alev büyüyorsa bırak ve çık.</p></section><section class="sl" hidden><h2>Mutfak yağı yangını</h2><p>Su, yanan yağı patlatırcasına sıçratır.</p><ul><li>Güvenliyse ocağı kapat</li><li>Tavanın üstüne metal kapak kapat</li><li>Kapağı soğuyana kadar kaldırma</li><li>Tavayı dışarı taşımaya çalışma</li></ul><p class="dikkat">Un veya su atma.</p></section><section class="sl" hidden><h2>Elektrik ve gaz yangını</h2><p>Kaynağı kesmek önemlidir.</p><ul><li>Güvenliyse sigortadan elektriği kes</li><li>Elektrik yangınına su dökme</li><li>Gaz alevini, gaz kesilemiyorsa söndürmeye çalışma</li><li>Gaz kokusunda düğme, zil, çakmak kullanma</li><li>Dışarı çıkıp uzak dur</li></ul></section><section class="sl" hidden><h2>Üstün tutuşursa</h2><p>Koşmak alevi besler.</p><ul><li>Dur</li><li>Yere yat, yüzünü ellerinle koru</li><li>Alev sönene kadar yuvarlan</li><li>Başkasını kalın battaniyeyle sar</li><li>Yanığı 20 dakika serin suyla soğut</li></ul></section><section class="sl" hidden><h2>Karbonmonoksit</h2><p>Kokusuz ve görünmez bir gazdır.</p><ul><li>Baş ağrısı, baş dönmesi, bulantı, uyku hali uyarıdır</li><li>Hemen temiz havaya çık ve dinlen</li><li>Soba ve bacayı düzenli temizlet</li><li>Mangal ve jeneratörü kapalı yerde çalıştırma</li><li>Karbonmonoksit alarmı kullan</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: İlk baş ağrısı veya dönmede hemen dışarı çık ve geri girme. İyi hissetmen tehlikenin bittiğini göstermez. Bayılma, göğüs ağrısı veya kafa karışıklığı ağır durumdur; güçlüyken yardım bulmaya çalış.</p></section><section class="sl" hidden><h2>Orman yangını</h2><p>Rüzgârla çok hızlı yön değiştirebilir.</p><ul><li>Dumanı görünce rüzgâr yönünü belirle</li><li>Tahliye söylenirse hemen ayrıl</li><li>Yamaç yukarı ve sık bitkiye kaçma</li><li>Yol, taşlık, su kenarı veya önceden yanmış alana yönel</li><li>Araçta mahsursan camları kapat, aşağı eğil, örtün</li></ul></section><section class="sl" hidden><h2>Sel: uyarı işaretleri</h2><p>Sel, yağmur senin bulunduğun yerde az olsa da gelebilir.</p><ul><li>Gökyüzünü ve su seviyesini izle</li><li>Suyun aniden bulanması veya yükselmesi</li><li>Yukarıdan gelen uğultu</li><li>Dere yatağında bekleme, kamp kurma</li></ul></section><section class="sl" hidden><h2>Sel sırasında</h2><p>Yükseğe çıkmak en güvenli adımdır.</p><ul><li>Bodrumu hemen terk et</li><li>Üst kata veya yüksek zemine çık</li><li>Güvenliyse elektriği kes, ıslakken panoya dokunma</li><li>Mahsur kalırsan çatıdan işaret ver, kapalı tavan arasına sıkışma</li></ul></section><section class="sl" hidden><h2>Akan su tuzağı</h2><p>Sığ görünen su bile devirebilir.</p><ul><li>Yaklaşık 15 cm akan su insanı düşürebilir</li><li>Yaklaşık 30 cm su aracı yüzdürebilir</li><li>Su altında çukur, açık rögar, kablo olabilir</li><li>Köprü ve alt geçitten sulu hâlde geçme</li></ul><p class="dikkat">Suyu görürsen geri dön.</p></section><section class="sl" hidden><h2>Araç suda kalırsa</h2><p>Elektrikli camlar kısa süre sonra çalışmayabilir.</p><ul><li>Emniyet kemerini çöz</li><li>Camı hemen aç</li><li>Önce çocukları pencereden çıkar</li><li>Araç tavanına çık ve tutun</li></ul><p class="dikkat">Kapıyı suya karşı zorlamakla vakit kaybetme.</p></section><section class="sl" hidden><h2>Sel sonrası</h2><p>Su çekilince tehlike bitmez.</p><ul><li>Su tamamen çekilmeden dönme</li><li>Hasarlı bina ve kopuk kablodan uzak dur</li><li>Sel suyu değen gıdayı at</li><li>Şebeke güvenli denene kadar suyu arıt veya hazır su kullan</li><li>Çizme ve eldivenle temizle, evi havalandır</li></ul></section><section class="sl" hidden><h2>Heyelan</h2><p>Yoğun yağış yamaçları kaydırabilir.</p><ul><li>Yeni çatlak, eğilen ağaç ve direk uyarıdır</li><li>Uğultu duyarsan akış yolundan yana doğru uzaklaş</li><li>Dere ve vadi tabanından çık</li><li>Kayan alana geri girme</li></ul></section><section class="sl" hidden><h2>Fırtına öncesi</h2><p>Uyarı geldiğinde hazırlık yap.</p><ul><li>Balkon eşyalarını sabitle veya içeri al</li><li>Telefonu ve yedek bataryayı doldur</li><li>Fener, su, ilaçları hazırla</li><li>Gereksiz yola çıkma</li></ul></section><section class="sl" hidden><h2>Fırtına sırasında</h2><p>Uçan cisimler en büyük tehlikelerdendir.</p><ul><li>İçeride kal, camlardan uzaklaş</li><li>Perdeleri kapat</li><li>Ağaç, tabela, iskele ve direk altında durma</li><li>Denizde ve kıyıda bulunma</li></ul></section><section class="sl" hidden><h2>Hortum</h2><p>Çok kısa sürede gelir.</p><ul><li>Sağlam binanın en alt katına gir</li><li>Penceresiz iç odada veya koridorda korun</li><li>Başını ve enseni ört</li><li>Araç ve çadırda kalma</li><li>Açıktaysan çukur yere yat, sel riskine dikkat et</li></ul></section><section class="sl" hidden><h2>Yıldırım</h2><p>Gök gürültüsünü duyuyorsan risk vardır.</p><ul><li>Kapalı bina veya üstü kapalı metal araca gir</li><li>Tek ağaç, tepe, su ve metal direkten uzaklaş</li><li>İçeride kablolu cihaz ve su tesisatından uzak dur</li><li>Son gürültüden 30 dakika sonra çık</li></ul></section><section class="sl" hidden><h2>Yıldırım çarpması</h2><p>Çarpılan kişide elektrik kalmaz, dokunabilirsin.</p><ul><li>Ortamın güvenliğini kontrol et</li><li>Solunumuna bak</li><li>Solumuyorsa temel yaşam desteğine başla</li><li>İyi görünse de bir gün dinlendir ve izle</li></ul></section><section class="sl" hidden><h2>Kar fırtınası ve buzlanma</h2><p>Yolda kalmak hayati olabilir.</p><ul><li>Zorunlu değilse çıkma</li><li>Araçta kal, parlak bir bez as</li><li>Egzozun karla tıkanmadığını kontrol et</li><li>Motoru aralıklı çalıştır, camı hafif arala</li><li>Katmanlı giyin</li></ul></section><section class="sl" hidden><h2>Afet sonrası kontrol listesi</h2><p>Sakin biçimde sırayla kontrol et.</p><ul><li>Yaralı var mı?</li><li>Gaz, yangın, elektrik tehlikesi var mı?</li><li>Aileye kısa mesaj gönder</li><li>Resmî duyuruları radyodan veya telefondan izle</li><li>Çevrende iz ve ses ara</li></ul></section><section class="sl" hidden><h2>Evde hazırlık planı</h2><p>Plan yapılmışsa karar vermek kolaylaşır.</p><ul><li>İki çıkış yolu belirle</li><li>Buluşma noktası seç</li><li>Duman alarmı ve söndürücü bulundur</li><li>Buluşma noktasını ezberle</li><li>Planı yılda iki kez prova et</li></ul></section><section class="sl" hidden><h2>Kimyasal sızıntı ve yoğun duman</h2><ul><li>Rüzgârı arkana alma: rüzgâra karşı veya yana doğru uzaklaş</li><li>Çukur yerlerden çık</li><li>Kaçamıyorsan içeri gir, kapı, pencere ve havalandırmayı kapat</li><li>Bulaşan giysiyi çıkar ve yıkan</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-yon" hidden><section class="sl"><h2>Önce plan</h2><ul><li>Bildiğin son yeri hatırla</li><li>Emin değilsen yerinde kal</li><li>Gece ve siste yürüme</li><li>Rotanı birine bildir</li></ul></section><section class="sl" hidden><h2>Harita okuma</h2><ul><li>Üst kenar genelde kuzeydir</li><li>Ölçeğe bak</li><li>Sık eşyükselti çizgisi dik yamaçtır</li><li>Haritayı araziyle aynı yöne çevir</li></ul></section><section class="sl" hidden><h2>Pusula</h2><ul><li>Düz tut</li><li>Metal ve mıknatıstan uzaklaş</li><li>Hedefin derecesini oku</li><li>İleride bir nokta seç, ona yürü, tekrarla</li></ul></section><section class="sl" hidden><h2>Güneş</h2><ul><li>Doğu tarafından doğar, batı tarafından batar</li><li>Öğle vakti Türkiye’de yaklaşık güneydedir</li><li>Mevsime göre sapma olur</li></ul></section><section class="sl" hidden><h2>Gölge çubuğu</h2><ul><li>Çubuk dik, gölge ucunu işaretle</li><li>15–20 dakika sonra yeniden işaretle</li><li>İlk işaret batı, ikinci doğu tarafıdır</li></ul></section><section class="sl" hidden><h2>Kutup Yıldızı</h2><ul><li>Büyük Ayı’nın kepçe ucundaki iki yıldızı bul</li><li>Aralarını yaklaşık beş kat uzat</li><li>Parlak yıldız kuzeyi gösterir</li></ul></section><section class="sl" hidden><h2>GPS kullanımı</h2><ul><li>GPS internetsiz konum verir</li><li>Açık alanda bekle</li><li>Koordinatı not et</li><li>Pili koru</li></ul><p class="dikkat">Yosun ve karınca yuvasıyla yön bulmaya güvenme.</p></section><section class="sl" hidden><h2>Kaybolduysan</h2><ul><li>Dur, düşün, gözlemle, planla</li><li>Koordinatını kâğıda yaz</li><li>Görünür ol</li><li>Düdükle üç kez çal</li></ul></section><section class="sl" hidden><h2>Ana yönler</h2><ul><li>Kuzey, doğu, güney, batı</li><li>Ara yönler ikisinin arasındadır</li><li>Yüzün kuzeye dönükken sağın doğudur</li></ul></section><section class="sl" hidden><h2>Derece sistemi</h2><ul><li>Kuzey 0, doğu 90 derece</li><li>Güney 180, batı 270</li><li>Geri dönüş açısı için 180 ekle veya çıkar</li></ul></section><section class="sl" hidden><h2>İşaret noktaları</h2><ul><li>Dağ, kule, nehir gibi sabit noktalar seç</li><li>Arkana bakıp dönüş görüntüsünü öğren</li></ul></section><section class="sl" hidden><h2>Mesafe tahmini</h2><ul><li>100 metrede kaç adım attığını önceden ölç</li><li>Yokuşta ve karanlıkta hız düşer</li></ul></section><section class="sl" hidden><h2>Süre hesabı</h2><ul><li>Düz yolda saatte 4–5 km yürünür</li><li>Tırmanış ve yük süreyi uzatır</li><li>Karanlık olmadan dön</li></ul></section><section class="sl" hidden><h2>Dere ve vadi</h2><ul><li>Suyu izlemek her zaman güvenli değildir</li><li>Dere dik kayalık veya şelaleye gidebilir</li></ul></section><section class="sl" hidden><h2>Yol ve izler</h2><ul><li>Yol, elektrik hattı ve tarla yerleşime götürebilir</li><li>Kopuk hatta yaklaşma</li></ul></section><section class="sl" hidden><h2>Siste yürüyüş</h2><ul><li>Görüş yoksa bekle</li><li>Gerekirse grubu ses mesafesinde tut</li></ul></section><section class="sl" hidden><h2>Gece</h2><ul><li>Zorunlu değilse hareket etme</li><li>Fener pilini koru</li><li>Görünür bir noktada bekle</li></ul></section><section class="sl" hidden><h2>Grup halinde</h2><ul><li>Ayrılmayın</li><li>Önde ve arkada birer sorumlu olsun</li><li>Sık sık sayım yap</li></ul></section><section class="sl" hidden><h2>Uygulamadaki araçlar</h2><ul><li>Harita sekmesinde nokta ve iz kaydet</li><li>Araçlar sekmesinde pusula</li><li>Yola çıkmadan dene</li></ul></section><section class="sl" hidden><h2>İz bırakma</h2><ul><li>Kısa aralıklarla görünür işaret koy</li><li>Doğaya zarar verme</li><li>Koordinatı kâğıda da yaz</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-canta" hidden><section class="sl"><h2>Temel ilke</h2><ul><li>En az 72 saat yetecek şekilde hazırla</li><li>Kapıya yakın, kolay alınır yerde tut</li><li>Taşıyabileceğin ağırlıkta olsun</li></ul></section><section class="sl" hidden><h2>Su ve yiyecek</h2><ul><li>Kişi başı günde en az 3 litre su</li><li>Konserve, kuru yemiş, bisküvi</li><li>Konserve açacağı</li><li>Bebek maması gerekiyorsa</li></ul></section><section class="sl" hidden><h2>Sağlık</h2><ul><li>İlk yardım seti</li><li>Düzenli ilaçlar ve reçete listesi</li><li>Yedek gözlük</li><li>Maske ve hijyen malzemesi</li></ul></section><section class="sl" hidden><h2>Araçlar</h2><ul><li>Fener ve pil</li><li>Pilli radyo</li><li>Düdük</li><li>Çakı</li><li>Yedek batarya ve kablo</li></ul></section><section class="sl" hidden><h2>Giyim ve barınma</h2><ul><li>Mevsime uygun giysi</li><li>Yağmurluk</li><li>Sağlam ayakkabı</li><li>Battaniye veya uyku tulumu</li></ul></section><section class="sl" hidden><h2>Belgeler</h2><ul><li>Kimlik ve tapu kopyaları</li><li>Sigorta poliçesi</li><li>Bir miktar nakit</li><li>Acil kişi listesi</li></ul></section><section class="sl" hidden><h2>Özel ihtiyaçlar</h2><ul><li>Bebek bezi</li><li>Hijyenik ped</li><li>İşitme cihazı pili</li><li>Evcil hayvan maması ve tasması</li></ul></section><section class="sl" hidden><h2>Bakım</h2><ul><li>Altı ayda bir kontrol et</li><li>Tarihi geçeni değiştir</li><li>Giysileri mevsime göre yenile</li><li>Herkes yerini bilsin</li></ul></section><section class="sl" hidden><h2>Çanta seçimi</h2><ul><li>Sırt çantası ellerini boş bırakır</li><li>Su geçirmez poşetle içini koru</li></ul></section><section class="sl" hidden><h2>Ağırlık yerleşimi</h2><ul><li>Ağır eşyayı sırta yakın koy</li><li>Fener ve düdüğü kolay yere koy</li></ul></section><section class="sl" hidden><h2>Işık</h2><ul><li>Kafa lambası tercih et</li><li>Pilleri ayrı sakla</li><li>Mum taşımaya güvenme</li></ul></section><section class="sl" hidden><h2>Isınma</h2><ul><li>Termal battaniye</li><li>Bere ve eldiven</li><li>Kuru çorap</li></ul></section><section class="sl" hidden><h2>Temizlik</h2><ul><li>Sabun veya el antiseptiği</li><li>Tuvalet kâğıdı</li><li>Çöp poşeti</li><li>Diş fırçası</li></ul></section><section class="sl" hidden><h2>Su arıtma</h2><ul><li>Arıtma tableti veya filtre</li><li>Katlanır su kabı</li><li>Kullanım talimatını ekle</li></ul></section><section class="sl" hidden><h2>Çocuk için</h2><ul><li>Kimlik ve iletişim kartı</li><li>Sevdiği küçük eşya</li><li>Yaşına uygun gıda</li></ul></section><section class="sl" hidden><h2>Yaşlı ve engelli</h2><ul><li>Yedek baston veya pil</li><li>İlaç saatleri listesi</li><li>Yardım edecek kişiyi belirle</li></ul></section><section class="sl" hidden><h2>Araç çantası</h2><ul><li>Su ve battaniye</li><li>Reflektör</li><li>Takviye kablosu</li><li>Küçük söndürücü</li></ul></section><section class="sl" hidden><h2>İş ve okul</h2><ul><li>Küçük su ve atıştırmalık</li><li>Düdük</li><li>Rahat ayakkabı</li></ul></section><section class="sl" hidden><h2>Çantaya koyma</h2><ul><li>Açık alevli ısıtıcı</li><li>Gereksiz ağır eşya</li><li>Sızdırabilecek yakıt</li></ul></section><section class="sl" hidden><h2>Son kontrol</h2><ul><li>Çantayı takıp yürü</li><li>Herkes düdüğü denesin</li><li>Kontrol tarihini üstüne yaz</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-ilet" hidden><section class="sl"><h2>Öncelik</h2><ul><li>Önce hayati tehlikeni çöz</li><li>Hatları meşgul etme</li><li>Görüşmeyi kısa tut</li></ul></section><section class="sl" hidden><h2>Kısa mesaj</h2><ul><li>Ad, konum, durum ve ihtiyacı yaz</li><li>Zayıf sinyalde mesaj aramadan kolay gidebilir</li></ul></section><section class="sl" hidden><h2>Aile planı</h2><ul><li>Şehir dışında bir iletişim kişisi belirle</li><li>İki buluşma noktası seç</li><li>Numaraları kâğıda yaz</li></ul></section><section class="sl" hidden><h2>Pil tasarrufu</h2><ul><li>Tasarruf modunu aç</li><li>Parlaklığı kıs</li><li>Kullanmadığın bağlantıları kapat</li></ul></section><section class="sl" hidden><h2>Sinyal yoksa</h2><ul><li>Güvenliyse yüksek veya açık yere çık</li><li>Telefonu kapat, pili sakla</li></ul></section><section class="sl" hidden><h2>Radyo</h2><ul><li>Pilli veya kurmalı radyo bulundur</li><li>Resmî duyuruları dinle</li><li>Söylentiyi yayma</li></ul></section><section class="sl" hidden><h2>İşaretler</h2><ul><li>Üç düdük yardım çağrısıdır</li><li>Yerde büyük V yardım, X tıbbi yardım ister</li><li>Fenerle SOS ver</li></ul></section><section class="sl" hidden><h2>Telsiz</h2><ul><li>Yasal ve izinli cihaz kullan</li><li>Ortak kanalı önceden belirle</li><li>Kısa ve net konuş</li></ul></section><section class="sl" hidden><h2>Kendine durum notu</h2><ul><li>Olayın saati</li><li>Yaran ve belirtilerin</li><li>Ne yediğin ve içtiğin</li><li>Zamanla nasıl değiştiği</li></ul></section><section class="sl" hidden><h2>Örnek mesaj</h2><ul><li>Ben ve konumum</li><li>Durumum ve yanımdakiler</li><li>İhtiyacım</li><li>Mesajın saati</li></ul></section><section class="sl" hidden><h2>İnternet varsa</h2><ul><li>Kısa yazılı mesaj kullan</li><li>Video ve büyük dosya gönderme</li><li>Durum bilgisini tek yerde güncelle</li></ul></section><section class="sl" hidden><h2>Doğru bilgi</h2><ul><li>Radyo yayını varsa dinle</li><li>Teyitsiz adres paylaşma</li><li>Eski yardım çağrısını yayma</li></ul></section><section class="sl" hidden><h2>Çocuklar</h2><ul><li>Ad ve aile numarasını öğret</li><li>Kaybolursa yerinde beklemesini anlat</li></ul></section><section class="sl" hidden><h2>İşitme ve konuşma güçlüğü</h2><ul><li>Hazır yazılı kartlar taşı</li><li>Titreşimli uyarı kullan</li><li>Yakınlarla işaret belirle</li></ul></section><section class="sl" hidden><h2>Yüz yüze not</h2><ul><li>Kapıya güvenli yerde olduğunuzu yaz</li><li>Hırsızlığa karşı gereksiz ayrıntı verme</li></ul></section><section class="sl" hidden><h2>Buluşma</h2><ul><li>Ev yakını, mahalle dışı iki nokta</li><li>Bekleme saatlerini kararlaştır</li></ul></section><section class="sl" hidden><h2>Telefon hazırlığı</h2><ul><li>Acil durum kişilerini ekle</li><li>Kilit ekranı sağlık bilgisini doldur</li><li>Yedek batarya taşı</li></ul></section><section class="sl" hidden><h2>Gece işareti</h2><ul><li>Fenerle üç kısa, üç uzun, üç kısa</li><li>Pili korumak için ara ver</li></ul></section><section class="sl" hidden><h2>Ses işareti</h2><ul><li>Düdüğü aralıklarla çal</li><li>Ara verip yanıtı dinle</li></ul></section><section class="sl" hidden><h2>Tatbikat</h2><ul><li>Mesaj zincirini dene</li><li>Numaraları yılda iki kez güncelle</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-barinak" hidden><section class="sl"><h2>Yer seçimi</h2><ul><li>Dere yatağından uzak dur</li><li>Kuru dal ve kaya düşmesine bak</li><li>Hafif yüksek ve düz yer seç</li></ul></section><section class="sl" hidden><h2>Hasarlı yapı</h2><ul><li>Deprem sonrası hasarlı binaya sığınma</li><li>Duvar dibine çadır kurma</li></ul></section><section class="sl" hidden><h2>Brandayla çatı</h2><ul><li>İki ağaç arasına ip ger</li><li>Brandayı ters V biçiminde as</li><li>Kenarları taşla sabitle</li></ul></section><section class="sl" hidden><h2>Dal barınak</h2><ul><li>Sağlam bir ana dal yerleştir</li><li>Yanlarına dallar yasla</li><li>Kalın yaprak örtüsü ekle</li></ul></section><section class="sl" hidden><h2>Zemin yalıtımı</h2><ul><li>Toprak ısını çeker</li><li>Mat, karton veya kuru yaprak ser</li></ul></section><section class="sl" hidden><h2>Rüzgâr ve yağmur</h2><ul><li>Girişi rüzgârın ters yönüne ver</li><li>Suyun akacağı eğim bırak</li></ul></section><section class="sl" hidden><h2>Havalandırma</h2><ul><li>Açıklık bırak</li><li>Çadırda mangal, ocak veya jeneratör çalıştırma</li></ul><p class="dikkat">Karbonmonoksit öldürür.</p></section><section class="sl" hidden><h2>Sıcak kalma</h2><ul><li>Kuru giy</li><li>Başını ört</li><li>Birlikte durarak ısıyı paylaş</li></ul></section><section class="sl" hidden><h2>Önce ihtiyaç</h2><ul><li>Rüzgâr, yağış, soğuk veya güneşten hangisi tehlikeli, belirle</li></ul></section><section class="sl" hidden><h2>Zaman planı</h2><ul><li>Hava kararmadan başla</li><li>Malzemeyi önceden topla</li><li>Terlememeye çalış</li></ul></section><section class="sl" hidden><h2>Malzeme</h2><ul><li>Branda, ip, mandal</li><li>Kuru dal ve yaprak</li><li>Keskin aletleri dikkatli kullan</li></ul></section><section class="sl" hidden><h2>Temel düğüm</h2><ul><li>İki tur sarıp yarım bağ at</li><li>Ağırlık vermeden önce sına</li></ul></section><section class="sl" hidden><h2>Kazıksız sabitleme</h2><ul><li>Köşeleri taşa veya köke bağla</li><li>İpi görünür yap</li></ul></section><section class="sl" hidden><h2>Güneş gölgeliği</h2><ul><li>Brandayı yüksek ger</li><li>Altından hava geçsin</li></ul></section><section class="sl" hidden><h2>Kar ve rüzgâr</h2><ul><li>Kaya veya doğal siper kullan</li><li>Biriken karı temizle</li><li>Kar mağarasını eğitimsiz yapma</li></ul></section><section class="sl" hidden><h2>Ateş mesafesi</h2><ul><li>Brandadan ve kuru yapraktan uzakta</li><li>Uyurken söndür</li></ul></section><section class="sl" hidden><h2>Hayvanlar</h2><ul><li>Yiyeceği uyuma yerinden uzak tut</li><li>Yuva ve deliklerden uzak dur</li></ul></section><section class="sl" hidden><h2>Temizlik</h2><ul><li>Tuvalet ve çöpü su kaynağından uzak tut</li></ul></section><section class="sl" hidden><h2>Görünürlük</h2><ul><li>Parlak kumaşı dışarı as</li><li>Uzaktan görülecek işaret bırak</li></ul></section><section class="sl" hidden><h2>Sağlamlık kontrolü</h2><ul><li>İpleri ve destekleri yokla</li><li>Yağmurda su birikmesini boşalt</li><li>Çökme riski varsa terk et</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-kesinti" hidden><section class="sl"><h2>Elektrik kesilince</h2><ul><li>Cihazları fişten çek</li><li>Mum yerine fener kullan</li><li>Sigortaları kapat</li></ul></section><section class="sl" hidden><h2>Gıda</h2><ul><li>Kapalı buzdolabı yaklaşık 4 saat soğuk kalır</li><li>Dolu dondurucu yaklaşık 48 saat</li><li>Şüpheli gıdayı at</li></ul></section><section class="sl" hidden><h2>Jeneratör</h2><ul><li>Yalnız açık havada, kapı ve pencereden uzakta</li><li>Ev tesisatına yetkisiz bağlama</li></ul></section><section class="sl" hidden><h2>Kopuk hat</h2><ul><li>En az 10 metre uzak dur</li><li>Dokunma</li><li>Geniş bir yoldan dolaş</li></ul></section><section class="sl" hidden><h2>Su kesintisi</h2><ul><li>Temiz kaplarda su sakla</li><li>İçme suyunu ayır</li><li>Ana vanayı kontrol et</li></ul></section><section class="sl" hidden><h2>Gaz kesintisi ve kaçağı</h2><ul><li>Koku varsa vanayı güvenliyse kapat</li><li>Düğmeye dokunma</li><li>Havalanana kadar dışarıda bekle</li></ul></section><section class="sl" hidden><h2>Tıbbi cihazlar</h2><ul><li>Yedek güç planla</li><li>Cihaz olmadan ne yapacağını önceden öğren</li><li>Cihaz duracaksa dinlen ve eforu kes</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Yedek güce geç, efor harcama, doktorunun önceden verdiği kesinti planını uygula.</p></section><section class="sl" hidden><h2>Isınma</h2><ul><li>Tek odada toplan</li><li>Gazlı ocakla ev ısıtma</li><li>Karbonmonoksit alarmı kullan</li></ul></section><section class="sl" hidden><h2>Önceden hazırlık</h2><ul><li>Fener ve pil bulundur</li><li>Yedek batarya dolu olsun</li><li>Sigorta ve vanaların yerini öğren</li></ul></section><section class="sl" hidden><h2>Arıza mı, genel mi?</h2><ul><li>Sigortaları kontrol et</li><li>Komşulara sor</li><li>Yanık kokusu varsa açma ve dışarı çık</li></ul></section><section class="sl" hidden><h2>Elektrik geri gelince</h2><ul><li>Cihazları tek tek tak</li><li>Ocak ve ütünün kapalı olduğunu kontrol et</li></ul></section><section class="sl" hidden><h2>Aydınlatma</h2><ul><li>Fener veya pilli lamba kullan</li><li>Mum kullanırsan yalnız bırakma</li></ul></section><section class="sl" hidden><h2>Asansörde kalırsan</h2><ul><li>Alarm düğmesine bas</li><li>Güvenli yerde kal</li><li>Kapıyı zorlayıp çıkmaya çalışma</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Alarmı aralıklı dene, otur, gücünü koru. Tavandan veya boşluktan çıkmaya çalışma.</p></section><section class="sl" hidden><h2>Trafik ışıkları sönükse</h2><ul><li>Yavaşla ve dur</li><li>Yayalara dikkat et</li><li>Geçmeden iki yana bak</li></ul></section><section class="sl" hidden><h2>Su arıtma</h2><ul><li>Güvenliği şüpheli suyu kaynat</li><li>Kimyasal veya yakıt karıştıysa içme</li></ul></section><section class="sl" hidden><h2>Tuvalet ve temizlik</h2><ul><li>Temizlik suyunu ayrı tut</li><li>El temizliğini sürdür</li><li>Atığı kapalı poşette sakla</li></ul></section><section class="sl" hidden><h2>Haberleşme kesintisi</h2><ul><li>Pilli radyo dinle</li><li>Buluşma planını uygula</li></ul></section><section class="sl" hidden><h2>Ödeme ve yakıt</h2><ul><li>Kartlar çalışmayabilir, biraz nakit bulundur</li><li>Yakıt deposunu çok boşaltma</li></ul></section><section class="sl" hidden><h2>Kalorifer ve borular</h2><ul><li>Donma riskinde kapıları kapalı tut</li><li>Donan boruyu açık alevle ısıtma</li></ul></section><section class="sl" hidden><h2>Komşuluk</h2><ul><li>Yalnız yaşayanları yokla</li><li>Tıbbi cihaz kullananlara öncelik ver</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-sicak" hidden><section class="sl"><h2>Sıcaktan korunma</h2><ul><li>Öğle güneşinden kaçın</li><li>Sık su iç</li><li>Açık renkli bol giy</li><li>Araçta çocuk veya hayvan bırakma</li></ul></section><section class="sl" hidden><h2>Sıcak bitkinliği</h2><ul><li>Terleme, halsizlik, baş dönmesi</li><li>Serin yere al</li><li>Bilinci açıksa su ver</li></ul></section><section class="sl" hidden><h2>Sıcak çarpması</h2><ul><li>Bilinç bulanıklığı ve çok yüksek ateş</li><li>Gölgeye al veya geç</li><li>Hemen suyla ve buzla güçlü soğut</li></ul><p class="dikkat">Acil durumdur.</p><p class="dikkat">Yardım yoksa, tek başınaysan: Sersemlik başlar başlamaz gölgeye geç, fazla giysiyi çıkar, kendini ıslat ve yelpazele; boynuna, koltuk altına ve kasığına ıslak soğuk bez koy. Başın dönüyor veya aklın bulanıksa tek başına nehre, göle, denize ya da dolu küvete girme.</p></section><section class="sl" hidden><h2>Risk grupları</h2><ul><li>Yaşlılar</li><li>Bebekler</li><li>Kronik hastalar</li><li>Dışarıda çalışanlar</li></ul></section><section class="sl" hidden><h2>Soğuktan korunma</h2><ul><li>Kat kat giyin</li><li>Islanınca değiştir</li><li>El, ayak ve başı koru</li></ul></section><section class="sl" hidden><h2>Hipotermi</h2><ul><li>Titreme, sersemlik, peltek konuşma</li><li>Nazikçe içeri al</li><li>Islak giysiyi çıkar, gövdeyi ısıt</li><li>Rüzgârdan koru, yerden yalıt</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Aklın bulanmadan davran: ıslağı çıkar, kuru giyin, yerden yalıt, rüzgârdan korun, bir şeyler ye.</p></section><section class="sl" hidden><h2>Donma</h2><ul><li>Ovma, kar sürme</li><li>Ilık suda (37–39 °C) ısıt</li><li>Yeniden donma riski varsa bekle</li></ul></section><section class="sl" hidden><h2>Evde hazırlık</h2><ul><li>Yalıtımı kontrol et</li><li>Soba ve bacayı temizlet</li><li>Komşuları yokla</li></ul></section><section class="sl" hidden><h2>Sıcak uyarısı</h2><ul><li>Meteoroloji duyurularını izle</li><li>Ağır işi serin saate al</li></ul></section><section class="sl" hidden><h2>Evi serin tutma</h2><ul><li>Gündüz perdeleri kapat</li><li>Dışarısı serinleyince havalandır</li></ul></section><section class="sl" hidden><h2>Sıvı dengesi</h2><ul><li>Susamayı bekleme</li><li>Alkolden kaçın</li><li>Sıvı kısıtlaman varsa sınırını aşma</li></ul></section><section class="sl" hidden><h2>Dışarıda çalışma</h2><ul><li>Gölgede sık mola ver</li><li>Şapka kullan</li><li>Birbirinizi gözleyin</li></ul></section><section class="sl" hidden><h2>Güneş yanığı</h2><ul><li>Gölgeye geç</li><li>Serin suyla rahatlat</li><li>Kabarcık patlatma</li></ul></section><section class="sl" hidden><h2>Isı krampı</h2><ul><li>Dinlen</li><li>Serin yerde sıvı al</li><li>Geçmezse gün boyu dinlen</li></ul></section><section class="sl" hidden><h2>Rüzgâr etkisi</h2><ul><li>Rüzgâr üşümeyi artırır</li><li>Dış katman rüzgâr kesmeli</li></ul></section><section class="sl" hidden><h2>Islaklık</h2><ul><li>Pamuk ıslanınca ısı tutmaz</li><li>Yün veya sentetik katman tercih et</li></ul></section><section class="sl" hidden><h2>Soğuk suya düşme</h2><ul><li>İlk anda nefesini toparla</li><li>Yüzeyde kal</li><li>Çıkabiliyorsan hemen çık</li></ul></section><section class="sl" hidden><h2>Buz üstü</h2><ul><li>Güvenliğinden emin olmadığın buza çıkma</li><li>Düşene ip veya dal uzat</li></ul></section><section class="sl" hidden><h2>Soğukta beslenme</h2><ul><li>Düzenli ye</li><li>Ilık içecek iç</li><li>Alkol ısıtmaz</li></ul></section><section class="sl" hidden><h2>Araçla kış yolculuğu</h2><ul><li>Zincir, battaniye ve su al</li><li>Yakıtı yeterli tut</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+<article class="makale" id="mk-zehir" hidden><section class="sl"><h2>Altın kural</h2><ul><li>Tanımadığını yeme ve elleme</li><li>Telefon fotoğrafıyla güvenli sayma</li><li>Şüphedeysen yeme</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Yardım yoksa zehrin çoğunun evde panzehiri yoktur; en iyi korunma hiç yememektir.</p></section><section class="sl" hidden><h2>Zehirlenmede ilk adımlar</h2><ul><li>Kendini koru, zehirli ortama korunmasız girme</li><li>Teması kes</li><li>Bilinç ve solunumu kontrol et</li><li>Uzan ve gücünü koru</li><li>Ne, ne kadar, ne zaman alındığını not et</li></ul><p class="dikkat">Söylenmedikçe kusturma; tuzlu su, süt, yoğurt veya ilaç verme.</p></section><section class="sl" hidden><h2>Bilinci bozulduysa</h2><ul><li>Solumuyor veya yalnız iç çekiyorsa kalp masajına başla</li><li>Ağzında zehir kalıntısı varsa ağızdan soluk verme, bası yap</li><li>Soluyorsa yan yatır</li><li>Ağzına hiçbir şey verme</li></ul></section><section class="sl" hidden><h2>Mantar yediyse</h2><ul><li>Belirti bekleme, güçlüyken yardım bulmaya doğru ilerle</li><li>Aynı yemekten yedinse kendini de hasta say</li><li>Kalan mantarı ve yemeği kâğıda veya kaba koyup sakla</li><li>Yeme saatini söyle</li><li>Kusarsa yan tut ki boğulmasın</li></ul><p class="dikkat">Belirtilerin geçmesi iyileştiğini göstermez.</p><p class="dikkat">Yardım yoksa, tek başınaysan: Kusturma. Kusma ve ishalde temiz suyu veya ağız sıvı tuzunu küçük yudumlarla iç. Düzeldim sanma; güçlüyken en yakın insanlara veya sağlık yerine doğru ilerle.</p></section><section class="sl" hidden><h2>Temizlik maddesi veya yakıt içtiyse</h2><ul><li>Ağzını suyla çalkalayıp tükürt</li><li>Kusturma, ikinci kez yakar veya akciğere kaçar</li><li>Asit veya sodayla etkisizleştirmeye çalışma</li><li>Şişeyi veya etiketi götür</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Ağzını çalkala, tükür, dik otur. Kusturma. Nefesin daralırsa zorlanma.</p></section><section class="sl" hidden><h2>Fazla ilaç alındıysa</h2><ul><li>İyi görünsen de dinlen, ilacı bir daha alma</li><li>Tüm ilaç kutularını topla</li><li>Kişiyi yalnız bırakma</li><li>Uyutup bekleme</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Kalan ilacı uzağa koy, kusturma. Uyku bastırırsa yan yat. İlaç kutusunu yanında tutup yardım ara.</p></section><section class="sl" hidden><h2>Zehirli gaz soluduysa</h2><ul><li>Güvenliyse temiz havaya çıkar</li><li>Düğme, çakmak kullanma</li><li>Sıkan giysiyi gevşet</li><li>İyi hissetsen de gazlı yere dönme; belirtiler sürüyorsa güçlüyken yardım bul</li></ul></section><section class="sl" hidden><h2>Deriye veya göze bulaştıysa</h2><ul><li>Eldivenle bulaşlı giysiyi çıkar</li><li>Deriyi en az 20 dakika suyla yıka</li><li>Gözü açık tutup 20 dakika yıka</li><li>Kolayca çıkıyorsa lensi çıkar</li></ul></section><section class="sl" hidden><h2>Gıda zehirlenmesi</h2><ul><li>Küçük yudumlarla sık sıvı ver</li><li>Ağız sıvı tuzu varsa paketindeki ölçüyle hazırla</li><li>Kanlı ishal, yüksek ateş, sıvı tutamama veya çift görmede bunu ağır durum say, sıvı almayı sürdür</li><li>Bebek, yaşlı ve hamilede bekleme</li></ul></section><section class="sl" hidden><h2>Yılan ve akrep sokması</h2><ul><li>Sakin ve hareketsiz tut</li><li>Yüzük ve sıkı eşyayı çıkar</li><li>Şişliğin sınırını ve saati işaretle</li><li>Akrepte beze sarılı soğuk uygulanabilir, yılanda buz koyma</li><li>Kesme, emme, turnike yapma</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Uzvu atelle sabitle ve mümkün olduğunca hareketsiz kal. Yalnız başka çare yoksa yavaşça, en kısa güvenli yoldan yürü. Kesme, emme ve turnike yapma.</p></section><section class="sl" hidden><h2>Gücünü yönet</h2><ul><li>Dinlen ve ısını koru</li><li>Su ve ilacını yakınında tut</li><li>Belirtilerini ve saati yaz</li><li>Yer değiştirmen şartsa güçlüyken yavaş ilerle</li></ul></section><section class="sl" hidden><h2>Mantarlar</h2><ul><li>Yabani mantar yeme</li><li>Pişirmek bazı zehirleri yok etmez</li><li>Belirti saatler sonra başlayabilir</li></ul><p class="dikkat">Yediysen belirti beklemeden güçlüyken yardım bulmaya çalış.</p></section><section class="sl" hidden><h2>Zehirli bitkiler</h2><ul><li>Zakkum</li><li>Baldıran</li><li>Güzelavrat otu</li><li>Porsuk</li><li>Acı çiğdem</li></ul></section><section class="sl" hidden><h2>Yılan</h2><ul><li>Uzak dur</li><li>Isırılan yeri hareketsiz tut</li><li>Kesme, emme, buz ve turnike yok</li><li>Hareketi en aza indir</li></ul></section><section class="sl" hidden><h2>Akrep ve örümcek</h2><ul><li>Ayakkabı ve yatağı kontrol et</li><li>Sokulan yeri hareketsiz tut</li><li>Şişlik ve nefesini izle</li></ul></section><section class="sl" hidden><h2>Arı alerjisi</h2><ul><li>Nefes darlığı ve yüz şişmesi acildir</li><li>Varsa adrenalin kalemini uygula</li><li>Nefes darsa dik otur</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: İğneyi kazı. Alerjin varsa adrenalin kalemini hemen kendin uygula, sonra uzan; nefes darsa otur.</p></section><section class="sl" hidden><h2>Deniz canlıları</h2><ul><li>Balon balığını yeme ve elleme</li><li>Trakonya sokmasında yakmayacak sıcak suya tut ve 30–90 dakika beklet</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Trakonyada ısıyı sağlam elinle kontrol et. Balon balığı yediysen suya girme, yan yat ve yardım ara.</p></section><section class="sl" hidden><h2>Kene ve memeliler</h2><ul><li>Keneyi düz çek, sonra ateş ve döküntü için yarayı izle</li><li>Isırığı 15 dakika sabunla yıka</li><li>Kuduz aşısına ulaşmaya çalış</li></ul></section><section class="sl" hidden><h2>Zehirlenme belirtileri</h2><ul><li>Bulantı, kusma, ishal</li><li>Baş dönmesi, bilinç bulanıklığı</li><li>Nefes veya kalp sorunu</li></ul></section><section class="sl" hidden><h2>İlk yapılacak</h2><ul><li>Sakinleş ve teması kes</li><li>Kusturma</li><li>Örnek veya fotoğraf güvenliyse sakla</li></ul></section><section class="sl" hidden><h2>Halk yöntemleri</h2><ul><li>Süt veya yoğurtla zehrin geçeceğini sanma</li><li>Belirti geçse de izlemeyi sürdür</li></ul></section><section class="sl" hidden><h2>Köygöçüren mantarı</h2><ul><li>Çok zehirlidir</li><li>Belirti 6–24 saat sonra başlayabilir</li><li>Karaciğeri bozabilir</li></ul></section><section class="sl" hidden><h2>Zakkum</h2><ul><li>Her bölümü zehirlidir</li><li>Dalını şiş yapma</li><li>Dumanını soluma</li></ul></section><section class="sl" hidden><h2>Baldıran</h2><ul><li>Maydanozgillere benzer</li><li>Yabani ot toplarken karıştırma</li></ul></section><section class="sl" hidden><h2>Acı çiğdem</h2><ul><li>Yaprağı yenebilen otlarla karışabilir</li><li>Tanımadan toplama</li></ul></section><section class="sl" hidden><h2>Deli bal</h2><ul><li>Bazı yörelerde ormangülü balı tansiyon ve nabzı düşürür</li><li>Baygınlık hissinde uzan, bacaklarını yükselt</li></ul><p class="dikkat">Yardım yoksa, tek başınaysan: Sırtüstü uzan, bacaklarını yükselt, ayağa hızlı kalkma, o balı bir daha yeme.</p></section><section class="sl" hidden><h2>Çocuklar</h2><ul><li>Bahçede bitki ve meyve ağza alınmasın</li><li>Saksı bitkilerini kontrol et</li></ul></section><section class="sl" hidden><h2>Evcil hayvanlar</h2><ul><li>Zehirli bitkiden uzak tut</li><li>Şüpheli bitkiyi uzaklaştır, hayvanı izle</li></ul></section><section class="sl" hidden><h2>Korunma giysisi</h2><ul><li>Bot ve uzun pantolon giy</li><li>Taş altına elini sokma</li></ul></section><section class="sl" hidden><h2>Yakalamaya çalışma</h2><ul><li>Yılanı öldürmeye veya tutmaya çalışma</li><li>Uzaktan fotoğraf yeterlidir</li></ul></section><div class="gez"><button type="button" class="geri">‹ Geri</button><span class="say" role="status"></span><button type="button" class="ileri">İleri ›</button></div></article>
+</main>
+<div id="ekran" hidden style="position:fixed;inset:0;z-index:99"></div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function pad(n){return (n<10?'0':'')+n}
+  function fmt(ms){var s=Math.floor(ms/1000);return pad(Math.floor(s/60))+':'+pad(s%60)}
+  function vib(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(x){}}
+  var hasMic=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  var MIC_ERR=function(e){
+    if(!hasMic) return 'Mikrofon bu bağlantıda kullanılamıyor. Sayfayı https ile aç.';
+    if(e&&e.name==='NotFoundError') return 'Mikrofon bulunamadı.';
+    return 'Mikrofona erişilemedi. Tarayıcı ayarlarından mikrofon iznini aç.';
+  };
+  if(!window.isSecureContext && location.protocol!=='file:' ){ $('secure').classList.add('show'); }
+  if(location.protocol==='file:'){ $('secure').classList.add('show'); }
+
+  /* ---------- Ekranı açık tut ---------- */
+  var wl=null, awake={};
+  function needAwake(){ for(var k in awake) return true; return false; }
+  function syncAwake(){
+    if(needAwake()){
+      if(!wl && navigator.wakeLock && document.visibilityState==='visible'){
+        navigator.wakeLock.request('screen').then(function(l){
+          wl=l; l.addEventListener('release',function(){ wl=null; });
+          if(!needAwake()){ l.release().catch(function(){}); }
+        }).catch(function(){});
+      }
+    } else if(wl){ try{ wl.release(); }catch(e){} wl=null; }
+  }
+  function keepAwake(k,on){ if(on) awake[k]=1; else delete awake[k]; syncAwake(); }
+  document.addEventListener('visibilitychange',syncAwake);
+
+  /* ---------- Acil durum: 5 sn basılı tut -> 112 ---------- */
+  var HOLD=5000, C=289.03;
+  var sos=$('sos'), ring=$('ring'), slab=$('soslabel'), sst=$('sstatus');
+  var t0=0, sraf=0, holding=false, fired=false, lastSec=-1;
+
+  function sosFrame(){
+    if(!holding) return;
+    var p=Math.min(1,(performance.now()-t0)/HOLD);
+    ring.style.strokeDashoffset=String(C*(1-p));
+    var left=Math.ceil((1-p)*HOLD/1000);
+    slab.textContent=left+' sn';
+    if(left!==lastSec){ lastSec=left; if(p<1) vib(30); }
+    if(p>=1){ trigger(); return; }
+    sraf=requestAnimationFrame(sosFrame);
+  }
+  function sosBegin(){
+    if(fired||holding) return;
+    holding=true; t0=performance.now(); lastSec=-1;
+    sos.classList.add('hold');
+    sst.textContent='Basılı tutmaya devam et…';
+    sraf=requestAnimationFrame(sosFrame);
+  }
+  function sosStart(e){
+    e.preventDefault();
+    try{ sos.setPointerCapture(e.pointerId); }catch(x){}
+    sosBegin();
+  }
+  function sosCancel(){
+    if(!holding||fired) return;
+    holding=false; cancelAnimationFrame(sraf);
+    ring.style.strokeDashoffset=String(C);
+    sos.classList.remove('hold');
+    slab.textContent='Basılı tut';
+    sst.textContent='Bırakıldı, arama iptal edildi.';
+  }
+  function trigger(){
+    fired=true; holding=false;
+    sos.classList.remove('hold');
+    slab.textContent='Aranıyor';
+    sst.textContent='112 aranıyor… Açılmazsa aşağıdaki düğmeye dokun.';
+    $('call').classList.add('big');
+    vib([200,100,200]);
+    try{ window.top.location.href='tel:112'; }catch(x){ location.href='tel:112'; }
+    setTimeout(function(){
+      fired=false;
+      ring.style.strokeDashoffset=String(C);
+      slab.textContent='Basılı tut';
+    },4000);
+  }
+  sos.addEventListener('pointerdown',sosStart);
+  sos.addEventListener('pointerup',sosCancel);
+  sos.addEventListener('pointercancel',sosCancel);
+  sos.addEventListener('pointerleave',sosCancel);
+  sos.addEventListener('contextmenu',function(e){e.preventDefault()});
+  sos.addEventListener('keydown',function(e){ if((e.key===' '||e.key==='Enter')&&!e.repeat){ e.preventDefault(); sosBegin(); } });
+  sos.addEventListener('keyup',function(e){ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); sosCancel(); } });
+  sos.addEventListener('blur',sosCancel);
+
+  /* ---------- Hızlı konum paylaşma ---------- */
+  var mapUrl='', shareBtn=$('share'), ls=$('lstatus'), res=$('result');
+  function shareText(){ return 'Acil durumdayım. Konumum: '+mapUrl; }
+  shareBtn.addEventListener('click',function(){
+    if(!navigator.geolocation){ ls.textContent='Bu cihaz konum almayı desteklemiyor.'; return; }
+    ls.textContent='Tam konum alınıyor…'; shareBtn.disabled=true;
+    navigator.geolocation.getCurrentPosition(function(pos){
+      shareBtn.disabled=false;
+      var c=pos.coords;
+      mapUrl='https://www.google.com/maps?q='+c.latitude.toFixed(6)+','+c.longitude.toFixed(6);
+      $('link').textContent=mapUrl;
+      $('acc').textContent='Doğruluk: yaklaşık '+Math.round(c.accuracy)+' m'+(c.accuracy>100?' (zayıf, açık alana çık veya GPS\'i aç, tekrar dene)':'');
+      res.classList.add('show'); ls.textContent='';
+    },function(err){
+      shareBtn.disabled=false;
+      ls.textContent=err.code===1?'Konum izni verilmedi. Tarayıcı ayarlarından konum iznini aç.':'Konum alınamadı. Açık havada veya GPS açıkken tekrar dene.';
+    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  });
+  function copy(){
+    try{ navigator.clipboard.writeText(mapUrl).then(function(){ls.textContent='Link kopyalandı.'},function(){ls.textContent='Kopyalanamadı, linki elle seç.'}); }
+    catch(e){ ls.textContent='Kopyalanamadı, linki elle seç.'; }
+  }
+  $('send').addEventListener('click',function(){
+    if(navigator.share){ navigator.share({title:'Konumum',text:'Acil durumdayım. Konumum:',url:mapUrl}).catch(function(){}); } else copy();
+  });
+  $('wa').addEventListener('click',function(){ window.open('https://wa.me/?text='+encodeURIComponent(shareText()),'_blank','noopener'); });
+  $('sms').addEventListener('click',function(){ location.href='sms:?&body='+encodeURIComponent(shareText()); });
+  $('copy').addEventListener('click',copy);
+  $('open').addEventListener('click',function(){ window.open(mapUrl,'_blank','noopener'); });
+
+  /* ---------- Düdük ---------- */
+  var wctx=null,wosc=null,wg=null,wt=0,wtr=0,wmode='';
+  function wStop(){
+    clearTimeout(wt);clearInterval(wtr);
+    try{wosc.stop()}catch(e){} try{wctx.close()}catch(e){}
+    wctx=wosc=wg=null;wmode='';
+    $('wcont').textContent='Sürekli düdük';$('wsos').textContent='SOS ritmi';
+    $('wcont').classList.remove('on');$('wsos').classList.remove('on');$('wst').textContent='';
+    keepAwake('whistle',false);
+  }
+  function wStart(m){
+    var was=wmode; wStop(); if(was===m) return;
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      wctx=new AC();
+      if(wctx.state==='suspended') wctx.resume();
+      wosc=wctx.createOscillator();wosc.type='square';wosc.frequency.value=3000;
+      wg=wctx.createGain();wg.gain.value=0;wosc.connect(wg);wg.connect(wctx.destination);wosc.start();
+    }catch(e){$('wst').textContent='Bu cihaz sesi desteklemiyor.';return;}
+    wmode=m;var b=m==='cont'?$('wcont'):$('wsos');b.classList.add('on');b.textContent='Durdur';
+    keepAwake('whistle',true);
+    var f=false;wtr=setInterval(function(){f=!f;if(wosc)wosc.frequency.value=f?2800:3400},90);
+    if(m==='cont'){wg.gain.value=1;}
+    else{
+      var q=[[1,200],[0,200],[1,200],[0,200],[1,200],[0,500],[1,600],[0,200],[1,600],[0,200],[1,600],[0,500],[1,200],[0,200],[1,200],[0,200],[1,200],[0,1200]];
+      (function step(i){if(!wg)return;wg.gain.value=q[i][0];wt=setTimeout(function(){step((i+1)%q.length)},q[i][1]);})(0);
+    }
+    $('wst').textContent='Düdük çalıyor. Telefon sesini sonuna kadar aç.';
+  }
+  $('wcont').addEventListener('click',function(){wStart('cont')});
+  $('wsos').addEventListener('click',function(){wStart('sos')});
+
+  /* ---------- Ses monitörü ---------- */
+  var ctx=null, stream=null, gain=null, analyser=null, raf=0, running=false, starting=false;
+  var toggle=$('toggle'), vol=$('vol'), volv=$('volv'), bar=$('bar'), db=$('db'), ms=$('mstatus');
+
+  function setVol(){
+    var v=vol.value/100;
+    volv.textContent=vol.value+'%';
+    if(gain) gain.gain.value=v*v*2;
+  }
+  vol.addEventListener('input',setVol);
+
+  function loop(){
+    if(!analyser) return;
+    var buf=new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(buf);
+    var s=0; for(var i=0;i<buf.length;i++) s+=buf[i]*buf[i];
+    var d=20*Math.log10(Math.sqrt(s/buf.length)||1e-5);
+    bar.style.width=Math.max(0,Math.min(100,(d+60)/60*100))+'%';
+    db.textContent=Math.round(d)+' dB';
+    raf=requestAnimationFrame(loop);
+  }
+  async function start(){
+    if(starting) return; starting=true;
+    ms.textContent='Mikrofon izni bekleniyor…';
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+    }catch(e){ ms.textContent=MIC_ERR(e); starting=false; return; }
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      ctx=new AC({latencyHint:'interactive'});
+      if(ctx.state==='suspended') await ctx.resume();
+      var src=ctx.createMediaStreamSource(stream);
+      gain=ctx.createGain(); analyser=ctx.createAnalyser(); analyser.fftSize=1024;
+      src.connect(analyser); src.connect(gain); gain.connect(ctx.destination);
+    }catch(e){
+      try{ stream.getTracks().forEach(function(t){t.stop()}); }catch(x){}
+      ctx=stream=gain=analyser=null; starting=false;
+      ms.textContent='Ses başlatılamadı.'; return;
+    }
+    setVol(); running=true; starting=false;
+    toggle.textContent='Monitörü durdur'; toggle.classList.add('on');
+    ms.textContent='Canlı: sesin kulaklığına geri geliyor.';
+    keepAwake('monitor',true);
+    loop();
+  }
+  function stop(){
+    running=false; cancelAnimationFrame(raf);
+    try{ stream.getTracks().forEach(function(t){t.stop()}); }catch(e){}
+    try{ ctx.close(); }catch(e){}
+    ctx=stream=gain=analyser=null;
+    bar.style.width='0%'; db.textContent='–';
+    toggle.textContent='Monitörü başlat'; toggle.classList.remove('on'); ms.textContent='';
+    keepAwake('monitor',false);
+  }
+  toggle.addEventListener('click',function(){ running?stop():start(); });
+
+  /* ---------- Konuşma kaydı ---------- */
+  var recbtn=$('recbtn'), dot=$('dot'), rstate=$('rstate'), timer=$('timer'), list=$('list'), rs=$('rstatus');
+  var mr=null, rstream=null, chunks=[], rstart=0, tick=0, count=0, recording=false, rstarting=false;
+
+  function pickType(){
+    var t=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+    for(var i=0;i<t.length;i++){ if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t[i])) return t[i]; }
+    return '';
+  }
+  async function recStart(){
+    if(rstarting) return;
+    if(!window.MediaRecorder){ rs.textContent='Bu tarayıcı ses kaydını desteklemiyor.'; return; }
+    rstarting=true;
+    rs.textContent='Mikrofon izni bekleniyor…';
+    try{ rstream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+    catch(e){ rs.textContent=MIC_ERR(e); rstarting=false; return; }
+    var type=pickType();
+    chunks=[];
+    try{
+      mr=type?new MediaRecorder(rstream,{mimeType:type}):new MediaRecorder(rstream);
+    }catch(e){
+      try{ rstream.getTracks().forEach(function(t){t.stop()}); }catch(x){}
+      rs.textContent='Kayıt başlatılamadı.'; rstarting=false; return;
+    }
+    mr.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
+    mr.onstop=function(){
+      if(!chunks.length){ rs.textContent='Kayıt boş çıktı.'; return; }
+      addItem(new Blob(chunks,{type:mr.mimeType||type||'audio/webm'}),Date.now()-rstart);
+    };
+    mr.start(1000);
+    rstart=Date.now(); recording=true; rstarting=false;
+    recbtn.textContent='Kaydı durdur'; recbtn.classList.add('on');
+    dot.style.display='inline-block'; dot.classList.add('blink'); rstate.textContent='Kayıt sürüyor';
+    rs.textContent='';
+    keepAwake('rec',true);
+    tick=setInterval(function(){ timer.textContent=fmt(Date.now()-rstart); },250);
+  }
+  function recStop(){
+    recording=false; clearInterval(tick);
+    try{ mr.stop(); }catch(e){}
+    try{ rstream.getTracks().forEach(function(t){t.stop()}); }catch(e){}
+    recbtn.textContent='Kaydı başlat'; recbtn.classList.remove('on');
+    dot.style.display='none'; dot.classList.remove('blink'); rstate.textContent='Hazır'; timer.textContent='00:00';
+    keepAwake('rec',false);
+  }
+  function addItem(blob,dur){
+    count++;
+    var url=URL.createObjectURL(blob);
+    var ext=blob.type.indexOf('mp4')>-1?'m4a':(blob.type.indexOf('ogg')>-1?'ogg':'webm');
+    var d=new Date();
+    var name='kayit-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'.'+ext;
+    var el=document.createElement('div'); el.className='item';
+    var h=document.createElement('div'); h.className='row';
+    var a=document.createElement('strong'); a.textContent='Kayıt '+count;
+    var b=document.createElement('span'); b.className='muted';
+    b.textContent=pad(d.getHours())+':'+pad(d.getMinutes())+' · '+fmt(dur);
+    h.appendChild(a); h.appendChild(b);
+    var au=document.createElement('audio'); au.controls=true; au.src=url;
+    var acts=document.createElement('div'); acts.className='acts';
+    var dl=document.createElement('a'); dl.href=url; dl.download=name; dl.textContent='İndir';
+    var del=document.createElement('button'); del.type='button'; del.className='del'; del.textContent='Sil';
+    del.addEventListener('click',function(){
+      if(window.confirm('Bu kayıt silinsin mi? Geri alınamaz.')){
+        try{ au.pause(); }catch(e){}
+        URL.revokeObjectURL(url); el.remove();
+      }
+    });
+    acts.appendChild(dl); acts.appendChild(del);
+    el.appendChild(h); el.appendChild(au); el.appendChild(acts);
+    list.insertBefore(el,list.firstChild);
+  }
+  recbtn.addEventListener('click',function(){ recording?recStop():recStart(); });
+
+  window.addEventListener('beforeunload',function(e){
+    if(recording||list.children.length){ e.preventDefault(); e.returnValue=''; }
+  });
+
+  /* ---------- Navigasyon ---------- */
+  var nst=$('nst');
+  function locate(){
+    if(!navigator.geolocation){ nst.textContent='Konum desteklenmiyor, boş bırak veya elle yaz.'; return; }
+    nst.textContent='Konum alınıyor…';
+    navigator.geolocation.getCurrentPosition(function(p){
+      $('from').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);
+      nst.textContent='Konum alındı.';
+    },function(e){
+      nst.textContent=e.code===1?'Konum izni verilmedi. Başlangıcı boş bırakabilir veya elle yazabilirsin.':'Konum alınamadı. Başlangıcı boş bırakabilir veya elle yazabilirsin.';
+    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  }
+  function urls(){
+    var to=encodeURIComponent($('to').value.trim()), from=$('from').value.trim(), f=encodeURIComponent(from);
+    return {
+      lgo:'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+to+(from?'&origin='+f:''),
+      lya:'yandexnavi://map_search?text='+to,
+      lap:'https://maps.apple.com/?dirflg=d&daddr='+to+(from?'&saddr='+f:'')
+    };
+  }
+  ['lgo','lya','lap'].forEach(function(id){
+    $(id).addEventListener('click',function(e){
+      if(!$('to').value.trim()){ e.preventDefault(); nst.textContent='Önce gidilecek yeri yaz.'; $('to').focus(); return; }
+      $(id).href=urls()[id];
+      nst.textContent='Açılıyor…';
+    });
+  });
+  $('navf').addEventListener('submit',function(e){ e.preventDefault(); $('lgo').click(); });
+  $('locbtn').addEventListener('click',locate);
+})();
+</script>
+<script>
+(function(){
+var g=function(i){return document.getElementById(i)},main1=document.querySelector('main'),me=null,head=null,w=null,tab=1,back=null,done=false;
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var list=load('sesim_noktalar',[]),sel=load('sesim_secili',0),trail=load('sesim_iz',[]),rec=false,old=load('sesim_hedef',null);
+if(!list.length&&old)list=[{n:'Hedef',p:old}];
+var R=Math.PI/180;
+function dist(a,b){var h=Math.pow(Math.sin((b[0]-a[0])*R/2),2)+Math.cos(a[0]*R)*Math.cos(b[0]*R)*Math.pow(Math.sin((b[1]-a[1])*R/2),2);return 12742000*Math.asin(Math.sqrt(h))}
+function bear(a,b){var d=(b[1]-a[1])*R;return (Math.atan2(Math.sin(d)*Math.cos(b[0]*R),Math.cos(a[0]*R)*Math.sin(b[0]*R)-Math.sin(a[0]*R)*Math.cos(b[0]*R)*Math.cos(d))/R+360)%360}
+function yon(x){return ['Kuzey','Kuzeydoğu','Doğu','Güneydoğu','Güney','Güneybatı','Batı','Kuzeybatı'][Math.round(x/45)%8]}
+function mesafe(d){return d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km'}
+function target(){if(back)return back[0];return list[sel]?list[sel].p:null}
+function options(){var s=g('kl');s.textContent='';list.forEach(function(x,i){var o=document.createElement('option');o.value=i;o.textContent=x.n;s.appendChild(o)});if(!list.length){var o=document.createElement('option');o.textContent='Kayıtlı nokta yok';s.appendChild(o)}s.value=sel;store('sesim_noktalar',list);store('sesim_secili',sel)}
+function sketch(t){
+  var here=me?[me.latitude,me.longitude]:null,all=trail.concat(t?[t]:[],here?[here]:[]);if(!all.length){g('kc').innerHTML='';return}
+  var c=all[0],k=Math.cos(c[0]*R),xy=function(p){return [(p[1]-c[1])*k*111320,(c[0]-p[0])*111320]},q=all.map(xy),
+  xs=q.map(function(p){return p[0]}),ys=q.map(function(p){return p[1]}),x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys),sc=260/Math.max(x1-x0,y1-y0,50);
+  var f=function(p){var a=xy(p);return [(150+(a[0]-(x0+x1)/2)*sc).toFixed(1),(150+(a[1]-(y0+y1)/2)*sc).toFixed(1)]};
+  var h='<text x="150" y="14" text-anchor="middle" fill="currentColor">K</text><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+trail.map(function(p){return f(p).join(',')}).join(' ')+'"/>';
+  if(t){var a=f(t);h+='<rect x="'+(a[0]-6)+'" y="'+(a[1]-6)+'" width="12" height="12" fill="#e0243f"/>'}
+  if(here){var b=f(here);h+='<circle cx="'+b[0]+'" cy="'+b[1]+'" r="7" fill="#2b8cff"/>'}
+  g('kc').innerHTML=h;
+}
+function draw(){
+  var t=target();sketch(t);g('ki').textContent=(rec?'İzi durdur':'İz kaydet')+' ('+trail.length+' nokta)';
+  g('ok').textContent='';
+  if(!me){g('kd').textContent='Konum bekleniyor…';return}
+  var here=[me.latitude,me.longitude],acc=Math.round(me.accuracy),q=acc<=15?'iyi':acc<=50?'orta':'zayıf';
+  g('kq').textContent='GPS: '+q+' (±'+acc+' m) · '+here[0].toFixed(5)+', '+here[1].toFixed(5);
+  if(!t){g('kd').textContent='Hedef yok.';return}
+  var d=dist(here,t),br=bear(here,t),moving=me.speed>0.7&&me.heading!==null&&!isNaN(me.heading),h=head!==null?head:moving?me.heading:null;
+  if(back&&back.length>1&&d<20){back.shift();return draw()}
+  if(d<Math.max(15,Math.min(acc,30))&&acc<=50){g('kd').textContent='Hedefe vardın (±'+acc+' m).';if(!done&&navigator.vibrate)navigator.vibrate([300,150,300]);done=true;return}
+  if(d>60)done=false;
+  if(h!==null){g('ok').textContent='↑';g('ok').style.transform='rotate('+(br-h)+'deg)'}
+  g('kd').textContent=(back?'Geri dönüş: ':'')+mesafe(d)+', '+yon(br)+' ('+Math.round(br)+'°). Yürüyerek en az '+Math.max(1,Math.round(d/75))+' dk.'+(h===null?' Ok için yürümeye başla.':head===null?' Ok yürüyüş yönüne göre.':'');
+}
+function pos(p){me=p.coords;var here=[me.latitude,me.longitude];
+  if(rec&&me.accuracy<=50&&(!trail.length||dist(trail[trail.length-1],here)>Math.max(15,me.accuracy))){trail.push(here);if(trail.length>2000)trail.shift();store('sesim_iz',trail)}
+  draw()}
+function watch(on){
+  if(on&&w===null&&navigator.geolocation)w=navigator.geolocation.watchPosition(pos,function(){g('kq').textContent='Konum alınamadı. İzni ve GPS’i kontrol et.'},{enableHighAccuracy:true});
+  if(!on&&w!==null){navigator.geolocation.clearWatch(w);w=null}}
+function turn(e){var v=e.webkitCompassHeading;if(v===undefined&&e.absolute&&e.alpha!==null)v=360-e.alpha;if(v!==undefined){head=(v+((screen.orientation||{}).angle||0))%360;if(tab===2)draw()}}
+function show(n){
+  tab=n;main1.hidden=n!==1;g('m2').hidden=n!==2;g('m3').hidden=n!==3;
+  [1,2,3].forEach(function(k){g('t'+k).setAttribute('aria-selected',k===n)});
+  watch(n===2||rec);
+  ['deviceorientationabsolute','deviceorientation'].forEach(function(e){window[n===2?'addEventListener':'removeEventListener'](e,turn)});
+  if(n===2)draw();
+}
+g('t1').onclick=function(){show(1)};g('t3').onclick=function(){show(3)};
+g('t2').onclick=function(){if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(function(){});show(2)};
+function add(p){list.push({n:g('kn').value.trim()||'Nokta '+(list.length+1),p:p});sel=list.length-1;back=null;done=false;g('kn').value='';options();draw()}
+g('ks').onclick=function(){if(me&&me.accuracy<=50)add([me.latitude,me.longitude]);else g('kd').textContent='Konum henüz yeterince kesin değil.'};
+g('kk').onclick=function(){var m=g('kg').value.match(/^\s*(-?\d+(\.\d+)?)\s*[, ]\s*(-?\d+(\.\d+)?)\s*$/);if(m&&Math.abs(m[1])<=90&&Math.abs(m[3])<=180)add([+m[1],+m[3]]);else g('kd').textContent='Örnek biçim: 39.92, 32.85'};
+g('kl').onchange=function(){sel=+this.value;back=null;done=false;store('sesim_secili',sel);draw()};
+g('kx').onclick=function(){if(!list[sel])return;if(this.textContent!=='Emin misin? Sil'){this.textContent='Emin misin? Sil';return}list.splice(sel,1);sel=0;this.textContent='Seçili noktayı sil';options();draw()};
+g('ki').onclick=function(){rec=!rec;if(rec){back=null;trail=[];store('sesim_iz',trail);if(me)pos({coords:me})}watch(true);draw()};
+g('kb').onclick=function(){if(!trail.length){g('kd').textContent='Önce iz kaydet.';return}rec=false;done=false;back=trail.slice().reverse();draw()};
+options();
+})();
+</script>
+<script>
+(function(){
+var g=function(i){return document.getElementById(i)},run=0,timer,track=null,mode,aci=0;
+function harfler(){return Array.prototype.slice.call(document.querySelectorAll('#pi .h'))}
+function dil(en){harfler().forEach(function(h,i){h.style.opacity=0;setTimeout(function(){h.textContent=(en?'N NE E SE S SW W NW':'K KD D GD G GB B KB').split(' ')[i];h.style.opacity=1},200)});g('pi').classList.toggle('ing',en);g('pi').setAttribute('aria-pressed',en);try{localStorage.setItem('sesim_pusula_dil',en?'en':'tr')}catch(e){}}
+try{dil(localStorage.getItem('sesim_pusula_dil')==='en')}catch(e){}
+g('pi').onclick=function(){dil(!g('pi').classList.contains('ing'))};
+function pus(e){var v=e.webkitCompassHeading;if(v===undefined&&e.absolute&&e.alpha!==null)v=360-e.alpha;if(v===undefined)return;
+  v=(v+((screen.orientation||{}).angle||0))%360;aci+=((-v-aci)%360+540)%360-180;g('kadran').style.transform='rotate('+aci+'deg)';harfler().forEach(function(h){h.style.transform='rotate('+(-aci)+'deg)'});
+  g('pd').textContent=Math.round(v)+'° '+['Kuzey','Kuzeydoğu','Doğu','Güneydoğu','Güney','Güneybatı','Batı','Kuzeybatı'][Math.round(v/45)%8]}
+function listen(on){['deviceorientationabsolute','deviceorientation'].forEach(function(n){window[on?'addEventListener':'removeEventListener'](n,pus)})}
+g('t3').addEventListener('click',function(){if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().then(function(){listen(true)}).catch(function(){});listen(true)});
+['t1','t2'].forEach(function(i){g(i).addEventListener('click',function(){listen(false)})});
+function light(on){
+  if(mode==='app')window.Fener.set(on);
+  else if(mode==='kamera')track.applyConstraints({advanced:[{torch:on}]}).catch(function(){});
+  else g('ekran').style.background=on?'#fff':'#000';
+}
+function stop(){run++;clearTimeout(timer);if(mode)light(false);if(track){track.stop();track=null}mode=null;g('ekran').hidden=true;g('fb').textContent='SOS flaşı başlat';g('fd').textContent=''}
+async function start(){
+  var id=++run;g('fb').textContent='Durdur';mode=null;
+  if(window.Fener&&window.Fener.set(false))mode='app';
+  else try{var st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});var t=st.getVideoTracks()[0];
+    if(id!==run||!(t.getCapabilities&&t.getCapabilities().torch))t.stop();else{track=t;mode='kamera'}}catch(e){}
+  if(id!==run)return;
+  if(!mode){mode='ekran';g('ekran').hidden=false}
+  g('fd').textContent=mode==='ekran'?'Flaş kullanılamadı.':'Flaş SOS veriyor.';
+  var p=[1,1,1,3,3,3,1,1,1],k=0;
+  (function next(){if(id!==run)return;light(true);timer=setTimeout(function(){light(false);var last=k===8,w=last?7:(k===2||k===5)?3:1;k=(k+1)%9;timer=setTimeout(next,w*250)},p[k]*250)})();
+}
+g('fb').onclick=function(){if(g('fb').textContent==='Durdur')stop();else start()};
+g('ekran').onclick=stop;
+})();
+</script>
+<script>
+(function(){
+var g=function(i){return document.getElementById(i)};
+['t1','t2','t3'].forEach(function(i){g(i).addEventListener('click',function(){g('m4').hidden=true;g('t4').setAttribute('aria-selected',false)})});
+g('t4').onclick=function(){g('t1').click();document.querySelector('main').hidden=true;g('t1').setAttribute('aria-selected',false);g('m4').hidden=false;g('t4').setAttribute('aria-selected',true)};
+document.querySelectorAll('.kutu').forEach(function(b){b.onclick=function(){var a=g('mk-'+b.dataset.m),ac=a.hidden;document.querySelectorAll('.makale').forEach(function(m){m.hidden=true});document.querySelectorAll('.kutu').forEach(function(k){k.setAttribute('aria-expanded',false)});a.hidden=!ac;b.setAttribute('aria-expanded',ac)}});
+})();
+</script>
+<script>
+document.querySelectorAll('.makale').forEach(function(a){
+var p=a.querySelectorAll('.sl'),i=0,x=null,y=0,q=function(n){return a.querySelector(n)};
+function go(n){i=Math.max(0,Math.min(p.length-1,n));p.forEach(function(e,k){e.hidden=k!==i});q('.say').textContent=(i+1)+' / '+p.length;q('.geri').disabled=i===0;q('.ileri').disabled=i===p.length-1}
+function git(n){go(n);a.scrollIntoView()}
+q('.geri').onclick=function(){git(i-1)};q('.ileri').onclick=function(){git(i+1)};
+a.addEventListener('touchstart',function(e){x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});
+a.addEventListener('touchend',function(e){if(x===null)return;var dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;x=null;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))git(i+(dx<0?1:-1))},{passive:true});
+go(0);
+});
+</script>
+<script>
+(function(){
+function sade(t){return t.toLocaleLowerCase('tr').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ı/g,'i').replace(/ö/g,'o').replace(/ş/g,'s').replace(/ü/g,'u').replace(/[âîû]/g,function(c){return {'â':'a','î':'i','û':'u'}[c]})}
+var g=function(i){return document.getElementById(i)},dizin=[];
+document.querySelectorAll('.makale').forEach(function(a){
+  var b=document.querySelector('.kutu[data-m="'+a.id.slice(3)+'"]'),ad=b.lastChild.textContent;
+  a.querySelectorAll('.sl').forEach(function(sl,i){var h=sl.querySelector('h2'),m=Array.prototype.map.call(sl.querySelectorAll('h2,h3,p,li'),function(e){return e.textContent}).join(' ');
+    dizin.push({a:a,b:b,i:i,ad:ad,h:h?h.textContent:ad,b1:sade(h?h.textContent:''),m:sade(m)})})});
+function ac(x){
+  if(x.a.hidden)x.b.click();
+  var geri=x.a.querySelector('.geri'),ileri=x.a.querySelector('.ileri');
+  while(!geri.disabled)geri.click();
+  for(var k=0;k<x.i;k++)ileri.click();
+  x.a.scrollIntoView();
+}
+g('ara').addEventListener('input',function(){
+  var k=sade(this.value).split(/\s+/).filter(Boolean),s=g('sonuc');s.textContent='';g('arabilgi').textContent='';
+  if(!k.length||k.join('').length<2)return;
+  var bul=dizin.filter(function(x){return k.every(function(w){return x.m.indexOf(w)>-1})});
+  var puan=function(x){return k.filter(function(w){return x.b1.indexOf(w)>-1}).length};
+  bul.sort(function(x,y){return puan(y)-puan(x)});
+  g('arabilgi').textContent=bul.length?bul.length+' sayfa bulundu'+(bul.length>15?', ilk 15 gösteriliyor':''):'Sonuç yok. Daha kısa bir kelime dene.';
+  bul.slice(0,15).forEach(function(x){var d=document.createElement('button');d.type='button';d.textContent=x.h;var n=document.createElement('small');n.textContent=x.ad+' · sayfa '+(x.i+1);d.appendChild(n);d.onclick=function(){ac(x)};s.appendChild(d)});
+});
+})();
+</script>
+</body>
+</html>
