@@ -28,7 +28,7 @@ class MainActivity : Activity() {
     web.webViewClient = object : WebViewClient() {
       override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = assets.shouldInterceptRequest(r.url)
       override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-        if (r.url.host == "appassets.androidplatform.net") return false
+        if (!r.isForMainFrame || r.url.host == "appassets.androidplatform.net") return false
         try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) }
         catch (e: Exception) { Toast.makeText(this@MainActivity, "Bunu açacak uygulama yok", Toast.LENGTH_LONG).show() }
         return true

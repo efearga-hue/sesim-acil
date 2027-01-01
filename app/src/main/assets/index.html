@@ -175,7 +175,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <section class="card" id="afad-resmi-harita" aria-label="AFAD acil toplanma alanları">
     <h2>AFAD Acil Toplanma Alanları</h2>
     <p class="muted">Resmî e-Devlet/AFAD sorgulama ekranı. Haritayı burada açmayı deneyebilirsin. Gömülü görünmezse resmî sayfayı ayrı aç.</p>
-    <iframe title="Resmî AFAD acil toplanma alanı sorgulama haritası" src="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-acil-toplanma-alani-sorgulama" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="display:block;width:100%;height:680px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"></iframe>
+    <iframe allow="geolocation" title="Resmî AFAD acil toplanma alanı sorgulama haritası" src="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-acil-toplanma-alani-sorgulama" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="display:block;width:100%;height:680px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"></iframe>
     <a class="primary lnk" href="https://www.turkiye.gov.tr/afet-ve-acil-durum-yonetimi-acil-toplanma-alani-sorgulama" target="_blank" rel="noopener">Resmî AFAD haritasını aç</a>
     <a class="dark-btn lnk" href="https://www.afad.gov.tr" target="_blank" rel="noopener">AFAD ana sayfası</a>
     <p class="warn">Not: e-Devlet güvenlik politikası nedeniyle haritanın başka bir sayfa içinde gösterilmesini engelleyebilir. Bu durumda yukarıdaki bağlantıyı kullan; e-Devlet girişi gerekebilir.</p>
@@ -399,7 +399,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     if(starting) return; starting=true;
     ms.textContent='Mikrofon izni bekleniyor…';
     try{
-      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+      stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     }catch(e){ ms.textContent=MIC_ERR(e); starting=false; return; }
     try{
       var AC=window.AudioContext||window.webkitAudioContext;
@@ -444,7 +444,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     if(!window.MediaRecorder){ rs.textContent='Bu tarayıcı ses kaydını desteklemiyor.'; return; }
     rstarting=true;
     rs.textContent='Mikrofon izni bekleniyor…';
-    try{ rstream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+    try{ rstream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
     catch(e){ rs.textContent=MIC_ERR(e); rstarting=false; return; }
     var type=pickType();
     chunks=[];
